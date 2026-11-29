@@ -976,3 +976,190 @@ def duration_sum(v, ctx):
                             f"{_hhmmss(total)}\n{summary}\n")
         ctx.output(str(target))
     return summary
+
+
+# --------------------------------------------------------------------------
+# Splitting a bill unequally
+# --------------------------------------------------------------------------
+_PAISE = 100                                   # paise in a rupee
+_ROUNDING_UNIT = {"Nearest rupee": _PAISE,
+                  "Round up to the next rupee": _PAISE,
+                  "Exact to the paisa": 1}
+_TRAILING_SHARE = re.compile(r"^(?P<name>.*?)[\s,;]+(?P<share>[+-]?\d+(?:\.\d+)?)$")
+
+
+def _money(paise: int) -> str:
+    """Paise as rupees with Indian digit grouping: ₹12,34,567.50.
+
+    Grouped the Indian way (last three digits, then pairs) because the tool is
+    for rupee bills — ₹12,34,567 is what the person reading it expects, not
+    ₹1,234,567.
+    """
+    sign = "-" if paise < 0 else ""
+    rupees, rest = divmod(abs(int(paise)), _PAISE)
+    digits = str(rupees)
+    if len(digits) > 3:
+        head, tail = digits[:-3], digits[-3:]
+        groups = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            groups.insert(0, head)
+        digits = ",".join(groups + [tail])
+    return f"{sign}₹{digits}.{rest:02d}" if rest else f"{sign}₹{digits}"
+
+
+def _people(text: str) -> tuple[list[tuple[str, float]], list[str]]:
+    """Read one person per line: a name, then how many shares they take.
+
+    ``Asha 2`` is a double share, ``Ravi`` is one. The share is only taken from
+    the END of the line and only when it is a number, so ``Asha Momin`` keeps
+    her whole name. Every line that cannot be read is reported rather than
+    guessed at: a guessed share is a wrong share.
+    """
+    people: list[tuple[str, float]] = []
+    problems: list[str] = []
+    for number, raw in enumerate(str(text or "").splitlines(), start=1):
+        line = raw.replace("\t", " ").strip()
+        if not line:
+            continue
+        name, share = line, 1.0
+        match = _TRAILING_SHARE.match(line)
+        if match and match.group("name").strip():
+            name, share = match.group("name").strip(), float(match.group("share"))
+        name = name.strip() or f"Person {len(people) + 1}"
+        if share <= 0:
+            problems.append(f"  line {number}: “{line}” — a share of {share:g} means "
+                            f"they pay nothing; leave them off the list instead")
+            continue
+        people.append((name, share))
+    return people, problems
+
+
+def _allocate(total_units: int, weights: list[float]) -> list[int]:
+    """Largest-remainder allocation in whole units, so the parts sum EXACTLY.
+
+    Weights are scaled to integers first, so the arithmetic is integer
+    arithmetic and the result cannot drift by a paisa: the leftover units go
+    one each to the people with the largest remainders, ties broken by the
+    order they were typed. No person is ever short-changed twice.
+    """
+    scale = 1_000_000
+    scaled = [max(1, int(round(w * scale))) for w in weights]
+    whole = sum(scaled)
+    base = [total_units * s // whole for s in scaled]
+    remainders = [total_units * s % whole for s in scaled]
+    left = total_units - sum(base)
+    order = sorted(range(len(scaled)), key=lambda i: (-remainders[i], i))
+    for i in order[:left]:
+        base[i] += 1
+    return base
+
+
+@tool(id="split-bill", name="Split a Bill Unequally", category="Numbers",
+      summary="Split one bill between people by unequal shares, add a tip, and round "
+              "so the parts still add up to the total.",
+      keywords="bill split share tip restaurant group expense settle divide money pay "
+               "unequal proportional rounding rupee paise",
+      fields=[F.number("bill", "Bill total (₹)", 1000.0, minimum=0.0, step=0.01,
+                       help="Before the tip."),
+              F.choice("tip_mode", "The tip",
+                       ["Add a percentage tip", "Add a fixed tip amount", "No tip"],
+                       "Add a percentage tip"),
+              F.number("tip_percent", "Tip percentage", 10.0, minimum=0.0, step=0.5,
+                       suffix="%", help="Read when the tip is a percentage, ignored otherwise."),
+              F.number("tip_amount", "Tip amount (₹)", 0.0, minimum=0.0, step=1.0,
+                       help="Read when the tip is a fixed amount, ignored otherwise."),
+              F.multi("people", "Who is paying, and their share",
+                      "Asha 2\nRavi 1\nMeera 1", rows=8,
+                      help="One person per line: a name, then how many shares they take. "
+                           "“Asha 2” takes a double share, “Ravi” takes one."),
+              F.choice("rounding", "Rounding",
+                       ["Nearest rupee", "Round up to the next rupee", "Exact to the paisa"],
+                       "Nearest rupee",
+                       help="Applied to the total first, then split — so the shares always "
+                            "add up to the amount printed as the total."),
+              F.save("output", "Save the split to", required=False)])
+def split_bill(v, ctx):
+    """Split a bill by unequal shares.
+
+    The rounding rule is applied to the TOTAL and the split is made in that
+    same unit, which is what makes the promise true: the printed shares always
+    add up to the printed total, to the paisa, with no "one person absorbs the
+    difference" hand-wave. A total that rounds away to nothing is refused
+    rather than printed as a row of zeros.
+    """
+    people, problems = _people(v["people"])
+    if problems:
+        raise ToolError("Nothing was split, because a guessed share would be a wrong "
+                        "share:\n" + "\n".join(problems))
+    if not people:
+        raise ToolError("Type who is paying — one person per line, with their share "
+                        "(“Asha 2” for a double share, or just “Asha”)")
+
+    bill = int(round(float(v["bill"]) * _PAISE))
+    if bill <= 0:
+        raise ToolError("The bill total is 0, so there is nothing to split. "
+                        "Type what the bill came to, in rupees.")
+
+    if v["tip_mode"] == "Add a percentage tip":
+        tip = int(round(bill * float(v["tip_percent"]) / 100.0))
+        tip_note = f"{float(v['tip_percent']):g}%"
+    elif v["tip_mode"] == "Add a fixed tip amount":
+        tip = int(round(float(v["tip_amount"]) * _PAISE))
+        tip_note = "fixed"
+    else:
+        tip, tip_note = 0, "none"
+    if tip < 0:
+        raise ToolError("A tip cannot be negative — leave it at 0 if there is no tip.")
+
+    raw = bill + tip
+    unit = _ROUNDING_UNIT[v["rounding"]]
+    if unit == 1:
+        total = raw
+    elif v["rounding"].startswith("Round up"):
+        total = ((raw + unit - 1) // unit) * unit
+    else:
+        total = ((raw + unit // 2) // unit) * unit
+
+    units_total = total // unit
+    if units_total <= 0:
+        raise ToolError(f"{_money(raw)} rounds to nothing at “{v['rounding'].lower()}”, "
+                        f"so there is no amount to divide. Choose a finer rounding.")
+
+    weights = [share for _, share in people]
+    shares = _allocate(units_total, weights)
+    weight_total = sum(weights)
+
+    rows, handed_out = [], 0
+    for (name, share), count in zip(people, shares):
+        paid = count * unit
+        handed_out += paid
+        rows.append({"who": name, "shares": f"{share:g}",
+                     "of the bill": f"{share / weight_total * 100:.1f}%",
+                     "pays": _money(paid)})
+
+    if handed_out != total:      # cannot happen — and if it ever does, say so
+        raise ToolError(f"The shares add up to {_money(handed_out)} but the total is "
+                        f"{_money(total)}. Refusing to print a split that does not "
+                        f"balance.")
+
+    ctx.log(report_table(rows, ["who", "shares", "of the bill", "pays"]))
+    ctx.log("")
+    ctx.log(f"Bill        {_money(bill)}")
+    ctx.log(f"Tip         {_money(tip)}  ({tip_note})")
+    if total != raw:
+        ctx.log(f"Rounding    {_money(total - raw)}  ({v['rounding'].lower()})")
+    ctx.log(f"Total       {_money(total)}  — the {len(people)} shares add up to this exactly")
+
+    summary = (f"{len(people)} people, {_money(total)} split by {weight_total:g} "
+               f"shares — the parts add up to the total")
+    if str(v.get("output") or "").strip():
+        from ._util import out_path, write_text
+        body = [report_table(rows, ["who", "shares", "of the bill", "pays"]), "",
+                f"Bill {_money(bill)} · tip {_money(tip)} ({tip_note}) · "
+                f"total {_money(total)}", summary]
+        target = write_text(out_path(v["output"], "split-bill.txt"), "\n".join(body) + "\n")
+        ctx.output(str(target))
+    return summary

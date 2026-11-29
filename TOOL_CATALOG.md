@@ -1,6 +1,6 @@
 # All4one — Complete Tool Catalogue
 
-*406 tools · 16 categories · version 4.2.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
+*407 tools · 16 categories · version 4.3.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
 
 Every tool below is a working implementation with its own options and its own page in the app. The **Options** column is the exact set of controls that page shows.
 
@@ -20,7 +20,7 @@ Every tool below is a working implementation with its own options and its own pa
 | Disk | 17 |
 | Developer | 23 |
 | Security | 16 |
-| Numbers | 30 |
+| Numbers | 31 |
 | Generators | 24 |
 
 
@@ -490,7 +490,7 @@ Every tool below is a working implementation with its own options and its own pa
 
 ## Numbers
 
-*Dates, times, units and calculations · 30 tools*
+*Dates, times, units and calculations · 31 tools*
 
 | Tool | Command | Options | Needs | Description |
 |---|---|---|---|---|
@@ -519,6 +519,7 @@ Every tool below is a working implementation with its own options and its own pa
 | **Round Numbers** | `rounding` | `numbers` (text, required), `decimals` (number), `mode` (choice) | — | Round a list of numbers to a chosen precision, or to the nearest 5, 10 or 100. |
 | **Simple Interest** | `simple-interest` | `principal` (number), `rate` (number), `years` (number) | — | Straight-line interest on a principal, as used for many loans and deposits. |
 | **Simplify a Ratio** | `ratio` | `ratio` (text, required), `total` (number) | — | Reduce a ratio to its simplest form, and split an amount in that ratio. |
+| **Split a Bill Unequally** | `split-bill` | `bill` (number), `tip_mode` (choice), `tip_percent` (number), `tip_amount` (number), `people` (multiline), `rounding` (choice), `output` (save as) | — | Split one bill between people by unequal shares, add a tip, and round so the parts still add up to the total. |
 | **Statistics** | `statistics` | `numbers` (text, required), `outliers` (toggle) | — | Mean, median, mode, standard deviation, quartiles and outliers for a list. |
 | **Temperature Converter** | `temperature-convert` | `value` (number), `from_unit` (choice) | — | Convert between Celsius, Fahrenheit and Kelvin, with fever bands for reference. |
 | **Time Zone Converter** | `timezone-convert` | `when` (text), `from_zone` (text), `to_zone` (text) | — | Turn a moment in one time zone into the same moment in another. |
@@ -576,4 +577,4 @@ Every tool below is a working implementation with its own options and its own pa
 | PyYAML (YAML parsing) | python | 1 tools | `pip install pyyaml` |
 | Tesseract (OCR engine) | binary | 2 tools | `Install Tesseract-OCR, then add its folder to PATH` |
 
-Nothing in this table is required: the app and 312 tools run on the standard library alone.
+Nothing in this table is required: the app and 313 tools run on the standard library alone.

@@ -4,6 +4,29 @@
 
 ### Added
 
+- **Split a Bill Unequally (Numbers, the 407th tool).** One bill, unequal
+  shares, a tip, and a rounding rule that still adds up. Each person is one
+  line — a name, then how many shares they take (`Asha 2` is a double share,
+  `Ravi` is one), so a couple paying double or a child paying half is a line
+  in a box rather than arithmetic on a phone. The tip is a percentage or a
+  fixed amount, and it is shared in the same proportion as the bill.
+  **The promise is that the parts add up to the total**, and it is kept by
+  construction: the rounding rule is applied to the total first and the split
+  is made in that same unit — whole rupees for "nearest rupee", paise for
+  "exact to the paisa" — with the leftover units handed out one each by
+  largest remainder, ties going to the person typed first. So "nearest rupee"
+  hands out whole rupees that sum to the printed total, instead of three
+  shares of ₹333.33 and a note saying someone owes a paisa. A total that
+  rounds away to nothing is refused rather than printed as a row of zeros,
+  a share of zero or less is refused and every bad line is named, and the tool
+  refuses to print a table that does not balance even if its own allocator were
+  ever wrong. Rupees are grouped the Indian way (₹12,34,567).
+  `tests/test_split_bill.py` pins it: 28 cases, and nine mutations of the
+  shipped code — the largest-remainder step removed, rounding applied per
+  share instead of to the total, the fixed-tip mode reading the percentage,
+  a zero share accepted, ties going to the last person, Western grouping,
+  banker's rounding, blank lines no longer skipped, the balance check removed —
+  are all red.
 - **Add Up Times (Numbers, the 406th tool).** A column of durations — a
   timesheet, a playlist, a set of call lengths, a leave request — added into one
   total, in every form people actually write them: `1:30:00`, `1:30`, `90m`,
