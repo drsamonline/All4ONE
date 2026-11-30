@@ -223,6 +223,44 @@ def safe_name(name: str) -> str:
 
 
 # --------------------------------------------------------------------------
+# Money
+# --------------------------------------------------------------------------
+def indian_group(digits: str) -> str:
+    """Group a run of digits the Indian way: the last three, then twos.
+
+    ``1234567`` becomes ``12,34,567``, never ``1,234,567``. An Indian amount
+    shown in western grouping is wrong in the one place the reader is most
+    likely to notice: the number itself.
+    """
+    if len(digits) <= 3:
+        return digits
+    head, tail = digits[:-3], digits[-3:]
+    groups: list[str] = []
+    while len(head) > 2:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    if head:
+        groups.insert(0, head)
+    return ",".join(groups) + "," + tail
+
+
+def inr(amount: float, decimals: int = 2) -> str:
+    """An amount as rupees, grouped the Indian way — ``₹12,34,567.80``.
+
+    The one formatter every money row in the catalogue goes through, so two
+    tools cannot disagree about how a rupee amount is written. Rounding happens
+    on the whole amount before it is split, so ``1.999`` is ``₹2.00`` rather
+    than the ``₹1.100`` an integer-then-fraction split produces.
+    """
+    cents = round(abs(float(amount)) * 10 ** decimals)
+    whole, frac = divmod(int(cents), 10 ** decimals)
+    text = "₹" + indian_group(str(whole))
+    if decimals:
+        text += f".{frac:0{decimals}d}"
+    return ("-" + text) if amount < 0 and cents else text
+
+
+# --------------------------------------------------------------------------
 # Output & reporting
 # --------------------------------------------------------------------------
 def report_table(rows: list[dict], columns: list[str] | None = None) -> str:

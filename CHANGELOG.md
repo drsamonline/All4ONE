@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Fixed
+
+- **A rupee amount is written one way, and it is the Indian way (4.2.1).** The
+  catalogue had two formatters. *Format Indian Currency* grouped the Indian way
+  — `₹12,34,567` — with a loop of its own, and the GST Calculator, the Loan EMI
+  Calculator and Compound Interest wrote `f"₹{value:,.2f}"`, which is western
+  grouping. The same amount therefore read `₹1,234,567.00` in one tool and
+  `₹12,34,567` in another, in an app whose whole point is Indian money. The
+  grouping now lives in one place, `tools/_util.py`'s `inr()`, and every money
+  row goes through it: `₹12,34,567.00` in the GST breakdown, `₹1,23,45,678` in
+  an EMI year table, `₹13,82,715` as a compound-interest balance. Lifting it
+  fixed a rounding bug the old inline loop carried: it split the amount into
+  whole rupees and paise *before* rounding, so `1.999` printed `₹1.100`; the
+  shared formatter rounds the whole amount first and prints `₹2.00`. A negative
+  that rounds away no longer prints a bare minus. `tests/test_money_format.py`
+  pins the lakh, crore and paise boundaries, reads `₹12,34,567` back out of
+  each tool's own table, and fails if western grouping reappears anywhere.
+
 ### Added
 
 - **Add Up Times (Numbers, the 406th tool).** A column of durations — a
