@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from core.tool import F, ToolError, tool
 
-from ._util import report_table
+from ._util import inr, report_table
 
 UNITS = {
     "Length": {"mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0, "inch": 0.0254,
@@ -178,10 +178,10 @@ def gst_calc(v, ctx):
         split = {"CGST": gst / 2, "SGST": gst / 2}
     else:
         split = {"IGST": gst}
-    rows = [{"line": "Taxable value", "amount": f"₹{base:,.2f}"}]
+    rows = [{"line": "Taxable value", "amount": inr(base)}]
     rows += [{"line": f"{name} @ {rate / (2 if len(split) == 2 else 1):g}%",
-              "amount": f"₹{value:,.2f}"} for name, value in split.items()]
-    rows.append({"line": "Total", "amount": f"₹{total:,.2f}"})
+              "amount": inr(value)} for name, value in split.items()]
+    rows.append({"line": "Total", "amount": inr(total)})
     ctx.log(report_table(rows, ["line", "amount"]))
     return {"taxable_value": round(base, 2), "gst": round(gst, 2),
             "total": round(total, 2), "rate": rate,
@@ -217,9 +217,9 @@ def emi_calc(v, ctx):
             paid_interest += interest
             paid_principal += principal_part
             balance -= principal_part
-        rows.append({"year": year, "principal_paid": f"₹{paid_principal:,.0f}",
-                     "interest_paid": f"₹{paid_interest:,.0f}",
-                     "balance": f"₹{max(0, balance):,.0f}"})
+        rows.append({"year": year, "principal_paid": inr(paid_principal, 0),
+                     "interest_paid": inr(paid_interest, 0),
+                     "balance": inr(max(0, balance), 0)})
     ctx.log(report_table(rows, ["year", "principal_paid", "interest_paid", "balance"]))
     return {"monthly_emi": round(emi, 2), "months": months,
             "total_payment": round(total, 2),
@@ -248,7 +248,7 @@ def compound_interest(v, ctx):
             for _ in range(12):
                 balance += v["monthly_add"]
                 balance *= (1 + monthly_rate)
-        rows.append({"year": year, "balance": f"₹{balance:,.0f}"})
+        rows.append({"year": year, "balance": inr(balance, 0)})
     invested = v["principal"] + v["monthly_add"] * 12 * v["years"]
     ctx.log(report_table(rows[::max(1, v["years"] // 10)] or rows, ["year", "balance"]))
     return {"final_value": round(balance, 2), "invested": round(invested, 2),
@@ -287,22 +287,9 @@ def discount(v, ctx):
               F.flag("words", "Also write it in words", True)])
 def indian_currency(v, ctx):
     amount = v["amount"]
-    negative = amount < 0
     whole = int(abs(amount))
-    paise = round((abs(amount) - whole) * 100)
-    text = str(whole)
-    if len(text) > 3:
-        head, tail = text[:-3], text[-3:]
-        groups = []
-        while len(head) > 2:
-            groups.insert(0, head[-2:])
-            head = head[:-2]
-        if head:
-            groups.insert(0, head)
-        text = ",".join(groups) + "," + tail
-    formatted = ("-" if negative else "") + "₹" + text
-    if paise:
-        formatted += f".{paise:02d}"
+    paise = round(abs(amount) * 100) % 100
+    formatted = inr(amount, 2 if paise else 0)
     ctx.log(formatted)
     if whole >= 10_000_000:
         ctx.log(f"≈ ₹{whole / 10_000_000:,.2f} crore")
