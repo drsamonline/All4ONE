@@ -1,6 +1,6 @@
 # All4one — Complete Tool Catalogue
 
-*406 tools · 16 categories · version 4.2.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
+*407 tools · 16 categories · version 4.2.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
 
 Every tool below is a working implementation with its own options and its own page in the app. The **Options** column is the exact set of controls that page shows.
 
@@ -9,7 +9,7 @@ Every tool below is a working implementation with its own options and its own pa
 | Files | 42 |
 | Archives | 14 |
 | Text | 41 |
-| Data | 30 |
+| Data | 31 |
 | Encoding | 27 |
 | Images | 26 |
 | PDF | 24 |
@@ -147,7 +147,7 @@ Every tool below is a working implementation with its own options and its own pa
 
 ## Data
 
-*JSON, CSV, XML, YAML and SQLite · 30 tools*
+*JSON, CSV, XML, YAML and SQLite · 31 tools*
 
 | Tool | Command | Options | Needs | Description |
 |---|---|---|---|---|
@@ -169,6 +169,7 @@ Every tool below is a working implementation with its own options and its own pa
 | **Merge CSV Files** | `csv-merge` | `files` (files, required), `output` (save as, required), `add_source` (toggle) | — | Stack several CSVs into one, aligning columns by header name. |
 | **Merge JSON Files** | `json-merge` | `files` (files, required), `mode` (choice), `output` (save as, required) | — | Combine several JSON files into one array, or deep-merge objects. |
 | **Preview CSV** | `csv-preview` | `file` (file, required), `rows` (number), `delimiter` (text) | — | Show a CSV's columns, row count and first rows without opening Excel. |
+| **Read a TOML File** | `toml-inspect` | `file` (file, required), `output` (save as) | toml | Read a TOML file — pyproject.toml, Cargo.toml, a config — as a table of its top-level keys, and save the whole document as JSON. |
 | **Remove Duplicate Rows** | `csv-dedupe` | `file` (file, required), `columns` (text), `output` (save as, required) | — | Drop repeated rows, either on every column or on the ones you choose. |
 | **Run SQL Query** | `sqlite-query` | `file` (file, required), `sql` (multiline), `limit` (number), `output` (save as) | — | Run a read-only SELECT against a SQLite file and save or show the result. |
 | **Select / Rename Columns** | `csv-columns` | `file` (file, required), `keep` (text), `drop` (text), `rename` (text), `output` (save as, required) | — | Keep or drop columns and rename headers in one pass. |
@@ -575,5 +576,6 @@ Every tool below is a working implementation with its own options and its own pa
 | pypdf (PDF library) | python | 22 tools | `pip install pypdf` |
 | PyYAML (YAML parsing) | python | 1 tools | `pip install pyyaml` |
 | Tesseract (OCR engine) | binary | 2 tools | `Install Tesseract-OCR, then add its folder to PATH` |
+| tomllib (TOML parsing) | python | 1 tools | `Python 3.11 and newer include it; on 3.10 run pip install tomli` |
 
 Nothing in this table is required: the app and 312 tools run on the standard library alone.

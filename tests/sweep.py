@@ -87,6 +87,11 @@ def make_fixtures() -> None:
         "<a href='https://example.com'>link</a></body></html>", encoding="utf-8")
     (FIX / "sample.yaml").write_text("name: test\nitems:\n  - a\n  - b\n", encoding="utf-8")
     (FIX / "sample.ini").write_text("[main]\nkey = value\nother = 2\n", encoding="utf-8")
+    (FIX / "sample.toml").write_text(
+        '[project]\nname = "demo"\nversion = "1.0.0"\nrequires-python = ">=3.10"\n'
+        'dependencies = ["pypdf>=3", "pillow"]\n\n'
+        '[tool.demo]\nstrict = true\nratio = 0.75\nreleased = 2024-01-01\n',
+        encoding="utf-8")
     (FIX / "sample.py").write_text(
         "import os\n\n\nclass Thing:\n    \"\"\"A thing.\"\"\"\n\n    def go(self):\n"
         "        return os.name\n\n\ndef helper():\n    return 1\n", encoding="utf-8")
@@ -215,6 +220,8 @@ def file_fixture(field, tool: Tool) -> str:
         return str(FIX / "sample.db")
     if "python" in text:
         return str(FIX / "sample.py")
+    if "toml" in text or tool.id == "toml-inspect":
+        return str(FIX / "sample.toml")
     if "config" in text or ".ini" in text:
         return str(FIX / "sample.ini")
     if "subtitle" in text:

@@ -902,3 +902,69 @@ def json_to_sqlite(v, ctx):
         connection.close()
     ctx.output(str(target))
     return f"{len(data)} row(s), {len(columns)} column(s) → {target}"
+
+
+# ---------------------------------------------------------------------------
+# TOML — the config format the suite did not read at all
+# ---------------------------------------------------------------------------
+
+_TOML_KINDS = {
+    str: "string", bool: "boolean", int: "integer", float: "float",
+}
+
+
+def _toml_kind(value) -> str:
+    """Name what a TOML value is, in the words a person reads in the file."""
+    if isinstance(value, dict):
+        return f"table, {len(value)} key(s)"
+    if isinstance(value, list):
+        return f"array, {len(value)} item(s)"
+    for kind, name in _TOML_KINDS.items():
+        if isinstance(value, kind) and not (kind is int and isinstance(value, bool)):
+            return name
+    return type(value).__name__
+
+
+def _toml_preview(value) -> str:
+    """One line of the value, for the table — tables and arrays say nothing here."""
+    if isinstance(value, (dict, list)):
+        return ""
+    text = str(value)
+    return text if len(text) <= 60 else text[:57] + "…"
+
+
+@tool(id="toml-inspect", name="Read a TOML File", category="Data",
+      summary="Read a TOML file — pyproject.toml, Cargo.toml, a config — as a table of its "
+              "top-level keys, and save the whole document as JSON.",
+      keywords="toml pyproject cargo config cargo.toml json convert inspect",
+      needs=("toml",),
+      fields=[F.file("file", "TOML file", filters="TOML (*.toml)"),
+              F.save("output", "Save as JSON to", required=False)])
+def toml_inspect(v, ctx):
+    path = need_file(v["file"], "TOML file")
+    raw = read_text(path)
+    try:
+        import tomllib as toml  # Python 3.11+
+    except ModuleNotFoundError:                      # Python 3.10
+        try:
+            import tomli as toml                     # noqa: F401
+        except ModuleNotFoundError as exc:
+            raise ToolError(
+                "Reading TOML needs Python 3.11 or newer (it is built in), "
+                "or `pip install tomli` on 3.10") from exc
+    try:
+        data = toml.loads(raw)
+    except toml.TOMLDecodeError as exc:
+        raise ToolError(f"Not valid TOML: {exc}") from exc
+
+    rows = [{"key": key, "type": _toml_kind(value), "value": _toml_preview(value)}
+            for key, value in data.items()]
+    ctx.log(report_table(rows, ["key", "type", "value"]))
+
+    if str(v.get("output") or "").strip():
+        target = write_text(out_path(v["output"], path.with_suffix(".json").name),
+                            json.dumps(data, indent=2, ensure_ascii=False, default=str))
+        ctx.output(str(target))
+    if not rows:
+        return "No top-level keys — the file is empty TOML"
+    return f"{len(rows)} top-level key(s)"

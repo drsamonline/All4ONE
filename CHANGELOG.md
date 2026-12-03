@@ -4,6 +4,22 @@
 
 ### Added
 
+- **Read a TOML File (Data, the 407th tool).** The suite read JSON, YAML, XML
+  and INI and nothing at all for TOML — the format of `pyproject.toml`,
+  `Cargo.toml` and half the tool configuration in the world. A TOML file now
+  opens as a table of its top-level keys with what each one **is** — `table, 3
+  key(s)`, `array, 2 item(s)`, `string`, `boolean`, `date` — and the whole
+  document can be saved as JSON. It does not guess: a table is counted, not
+  flattened into its values; a boolean is named a boolean rather than an
+  integer (Python's `isinstance(True, int)` is true, which is the trap); a TOML
+  date has no JSON form, so it is written as its own text instead of being
+  dropped or crashing the writer; and a file that will not parse is refused
+  with one sentence naming the line and column — including the duplicate key
+  that TOML forbids and a lenient parser would silently let win. An empty file
+  is valid TOML and says so. Parsing uses `tomllib`, which is built in from
+  Python 3.11; on 3.10 the same parser installs as `tomli` and the tool says
+  which to run.
+
 - **Add Up Times (Numbers, the 406th tool).** A column of durations — a
   timesheet, a playlist, a set of call lengths, a leave request — added into one
   total, in every form people actually write them: `1:30:00`, `1:30`, `90m`,

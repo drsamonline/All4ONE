@@ -59,6 +59,10 @@ DEPS: dict[str, Dependency] = {
     "pyyaml": Dependency(
         "pyyaml", "PyYAML (YAML parsing)", "python", "yaml",
         "pip install pyyaml", "https://pypi.org/project/PyYAML/"),
+    "toml": Dependency(
+        "toml", "tomllib (TOML parsing)", "python", "tomllib",
+        "Python 3.11 and newer include it; on 3.10 run pip install tomli",
+        "https://pypi.org/project/tomli/", alt=("tomli",)),
     "numpy": Dependency(
         "numpy", "NumPy (numeric arrays)", "python", "numpy",
         "pip install numpy", "https://pypi.org/project/numpy/"),
@@ -136,7 +140,9 @@ def is_available(key: str) -> bool:
     if dep is None:
         return True
     if dep.kind == "python":
-        return _module_available(dep.target)
+        # `alt` names a fallback module: tomllib is built in from 3.11, tomli
+        # is the same parser installed by hand on 3.10.
+        return any(_module_available(name) for name in (dep.target, *dep.alt))
     names = (dep.target, *dep.alt)
     return _binary_available(tuple(names))
 
