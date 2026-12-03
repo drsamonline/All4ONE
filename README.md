@@ -2,6 +2,12 @@
 
 # All4one
 
+<!-- visual:start -->
+<p align="center">
+  <img src="assets/readme/card.svg" alt="All4ONE — 407 working tools in one portable Windows binary — file and folder work, encoding and hashing, images, PDFs, media, documents, network diagnostics, system maintenance, security checks and generators. No installer, no registry writes, no telemetry." width="100%">
+</p>
+<!-- visual:end -->
+
 ### 407 working tools. One portable binary. No plugins, no packs, no filler.
 
 Every tool gets its own page with its own options — search it, open it, set what you need, run it.
