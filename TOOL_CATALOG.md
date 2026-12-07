@@ -1,6 +1,6 @@
 # All4one — Complete Tool Catalogue
 
-*407 tools · 16 categories · version 4.2.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
+*408 tools · 16 categories · version 4.2.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
 
 Every tool below is a working implementation with its own options and its own page in the app. The **Options** column is the exact set of controls that page shows.
 
@@ -10,7 +10,7 @@ Every tool below is a working implementation with its own options and its own pa
 | Archives | 14 |
 | Text | 41 |
 | Data | 31 |
-| Encoding | 27 |
+| Encoding | 28 |
 | Images | 26 |
 | PDF | 24 |
 | Media | 20 |
@@ -186,13 +186,14 @@ Every tool below is a working implementation with its own options and its own pa
 
 ## Encoding
 
-*Base64, hex, URLs, hashes and checksums · 27 tools*
+*Base64, hex, URLs, hashes and checksums · 28 tools*
 
 | Tool | Command | Options | Needs | Description |
 |---|---|---|---|---|
 | **All Checksums at Once** | `hash-all` | `file` (file, required), `output` (save as) | — | Every common hash for one file, in a single pass — for release notes. |
 | **Ascii85 Encode / Decode** | `ascii85-codec` | `text` (multiline), `action` (choice) | — | Compact text-safe binary encoding, as used inside PDF files. |
 | **Base32 Encode / Decode** | `base32-codec` | `text` (multiline), `action` (choice) | — | Base32 is case-insensitive and human-readable — good for codes people retype. |
+| **Base58 Encode / Decode** | `base58-codec` | `text` (multiline), `action` (choice), `alphabet` (choice), `output` (save as) | — | Base58 is Base64 without 0, O, I and l — the form Bitcoin addresses, IPFS hashes and short ids use, so a string survives being read aloud or retyped. |
 | **Base64 a File** | `base64-file` | `file` (file, required), `action` (choice), `output` (save as) | — | Encode a file to Base64 text, or rebuild a file from Base64 — for embedding. |
 | **Base64 Decode** | `base64-decode` | `text` (multiline), `file` (file), `output` (save as) | — | Turn Base64 back into text, tolerating line breaks and missing padding. |
 | **Base64 Encode** | `base64-encode` | `text` (multiline), `file` (file), `wrap` (number), `output` (save as) | — | Encode text or a file to Base64, with optional line wrapping. |
@@ -578,4 +579,4 @@ Every tool below is a working implementation with its own options and its own pa
 | Tesseract (OCR engine) | binary | 2 tools | `Install Tesseract-OCR, then add its folder to PATH` |
 | tomllib (TOML parsing) | python | 1 tools | `Python 3.11 and newer include it; on 3.10 run pip install tomli` |
 
-Nothing in this table is required: the app and 312 tools run on the standard library alone.
+Nothing in this table is required: the app and 313 tools run on the standard library alone.

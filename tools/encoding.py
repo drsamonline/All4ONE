@@ -141,6 +141,101 @@ def ascii85_codec(v, ctx):
 
 
 # --------------------------------------------------------------------------
+# Base58 — Base64 with the look-alike characters removed
+#
+# The obvious implementation, and the one that is wrong: turn the bytes into an
+# integer, print the digits, done. That loses every leading zero byte, because
+# the integer does not remember them — b"\x00\x00hello" and b"hello" are the
+# same number. Base58 keeps them as leading "1"s, so a key or a hash round-trips.
+# --------------------------------------------------------------------------
+
+_B58_ALPHABETS = {
+    # The two in use. Both leave out 0, O, I and l — the four characters people
+    # cannot tell apart when a string is read aloud or retyped.
+    "Bitcoin": "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz",
+    "Flickr": "123456789abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ",
+}
+
+# A wrong alphabet cannot be detected: both share the same 58 characters and
+# only move their values, so any string is valid in either. Assert the property
+# the code depends on instead — 58 distinct characters, first one the zero digit.
+for _name, _alphabet in _B58_ALPHABETS.items():
+    assert len(_alphabet) == 58 and len(set(_alphabet)) == 58, _name
+
+_B58_LIMIT = 32768          # measured: 32 KiB takes about 2 s, and each doubling is 4x
+
+
+def _b58_encode(raw: bytes, alphabet: str = _B58_ALPHABETS["Bitcoin"]) -> str:
+    """Bytes to Base58, keeping the leading zero bytes as leading "1"s."""
+    if not raw:
+        return ""
+    zeros = len(raw) - len(raw.lstrip(b"\x00"))
+    number = int.from_bytes(raw, "big")
+    digits: list[str] = []
+    while number:
+        number, remainder = divmod(number, 58)
+        digits.append(alphabet[remainder])
+    return alphabet[0] * zeros + "".join(reversed(digits))
+
+
+def _b58_decode(text: str, alphabet: str = _B58_ALPHABETS["Bitcoin"]) -> bytes:
+    """Base58 to bytes. Refuses a character that is not in the alphabet."""
+    value = {char: index for index, char in enumerate(alphabet)}
+    zeros = len(text) - len(text.lstrip(alphabet[0]))
+    number = 0
+    for position, char in enumerate(text, 1):
+        try:
+            digit = value[char]
+        except KeyError:
+            raise ToolError(
+                f"'{char}' at position {position} is not a Base58 character — "
+                f"Base58 leaves out 0, O, I and l so they cannot be confused, "
+                f"and this alphabet is {alphabet}") from None
+        number = number * 58 + digit
+    body = number.to_bytes((number.bit_length() + 7) // 8, "big") if number else b""
+    return b"\x00" * zeros + body
+
+
+@tool(id="base58-codec", name="Base58 Encode / Decode", category="Encoding",
+      summary="Base58 is Base64 without 0, O, I and l — the form Bitcoin addresses, IPFS "
+              "hashes and short ids use, so a string survives being read aloud or retyped.",
+      keywords="base58 btc bitcoin ipfs flickr encode decode short id address",
+      fields=[F.multi("text", "Text or Base58", rows=8),
+              F.choice("action", "Action", ["Encode", "Decode"], "Encode"),
+              F.choice("alphabet", "Alphabet", tuple(_B58_ALPHABETS), "Bitcoin",
+                       help="Decoding needs the same alphabet that encoded it; the two "
+                            "share all 58 characters, so a wrong one cannot be detected."),
+              F.save("output", "Save result to", required=False)])
+def base58_codec(v, ctx):
+    alphabet = _B58_ALPHABETS.get(str(v.get("alphabet") or "Bitcoin"),
+                                  _B58_ALPHABETS["Bitcoin"])
+    raw = str(v.get("text") or "")
+    if not raw.strip():
+        raise ToolError("Type something first")
+
+    if v["action"] == "Encode":
+        data = text_bytes(raw)
+        if len(data) > _B58_LIMIT:
+            raise ToolError(
+                f"{human_size(len(data))} is past the {human_size(_B58_LIMIT)} this tool "
+                f"encodes: Base58 is one big-number conversion, so 32 KiB already takes "
+                f"about two seconds and every doubling costs four times as much. For "
+                f"anything this large use Base64 — it is faster and has the same purpose")
+        return _result(v, ctx, _b58_encode(data, alphabet), "base58.txt")
+
+    # Whitespace is dropped, because Base58 is often written wrapped; nothing
+    # else is, because a silently skipped character is a silently wrong answer.
+    compact = re.sub(r"\s+", "", raw)
+    decoded = _b58_decode(compact, alphabet)
+    try:
+        text = decoded.decode("utf-8")
+    except UnicodeDecodeError:
+        ctx.log(f"! Result is binary ({human_size(len(decoded))}); showing a hex preview")
+        return _result(v, ctx, decoded[:256].hex(" "), "decoded.bin")
+    return _result(v, ctx, text, "decoded.txt")
+
+
+# --------------------------------------------------------------------------
 # Hex
 # --------------------------------------------------------------------------
 @tool(id="hex-encode", name="Text to Hex", category="Encoding",

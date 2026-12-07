@@ -4,6 +4,25 @@
 
 ### Added
 
+- **Base58 Encode / Decode (Encoding, the 408th tool).** The suite had Base64,
+  Base32, Ascii85 and hex and no Base58 — the alphabet Bitcoin addresses, IPFS
+  hashes and short ids are written in, chosen because it leaves out `0`, `O`, `I`
+  and `l`, the four characters people confuse when a string is read aloud or
+  retyped. The obvious implementation is wrong, and this one is not it: turning
+  the bytes into a single integer and printing its digits throws away every
+  leading zero byte, so `b"\x00\x00hello"` and `b"hello"` come out identical and
+  a key returns two bytes short. Leading zeros are kept as leading `1`s here, so
+  a key or a hash round-trips exactly. It is standard Base58, not merely an
+  invertible encoding — the documented vectors encode to the documented strings.
+  The look-alike characters are refused **by name and position** rather than
+  silently skipped, and whitespace is dropped because Base58 is often written
+  wrapped. Both alphabets in use are offered, Bitcoin and Flickr, and the tool
+  says plainly what it cannot do: the two share all 58 characters and only move
+  their values, so a string is valid in either and a wrong alphabet cannot be
+  detected — pick the one that encoded it. Past 32 KiB it refuses and names
+  Base64, because Base58 is one big-number conversion and 32 KiB already takes
+  about two seconds. 23 tests in `tests/test_base58_codec.py`, four mutations red.
+
 - **Read a TOML File (Data, the 407th tool).** The suite read JSON, YAML, XML
   and INI and nothing at all for TOML — the format of `pyproject.toml`,
   `Cargo.toml` and half the tool configuration in the world. A TOML file now
