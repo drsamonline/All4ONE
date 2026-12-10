@@ -1,6 +1,6 @@
 # All4one — Complete Tool Catalogue
 
-*408 tools · 16 categories · version 4.2.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
+*409 tools · 16 categories · version 4.2.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
 
 Every tool below is a working implementation with its own options and its own page in the app. The **Options** column is the exact set of controls that page shows.
 
@@ -20,7 +20,7 @@ Every tool below is a working implementation with its own options and its own pa
 | Disk | 17 |
 | Developer | 23 |
 | Security | 16 |
-| Numbers | 30 |
+| Numbers | 31 |
 | Generators | 24 |
 
 
@@ -492,7 +492,7 @@ Every tool below is a working implementation with its own options and its own pa
 
 ## Numbers
 
-*Dates, times, units and calculations · 30 tools*
+*Dates, times, units and calculations · 31 tools*
 
 | Tool | Command | Options | Needs | Description |
 |---|---|---|---|---|
@@ -510,6 +510,7 @@ Every tool below is a working implementation with its own options and its own pa
 | **Epoch / Timestamp Converter** | `epoch-convert` | `value` (text), `milliseconds` (toggle) | — | Convert between Unix timestamps and readable dates, in your local time and UTC. |
 | **Format Indian Currency** | `indian-currency` | `amount` (number), `words` (toggle) | — | Write an amount the Indian way — lakhs, crores and 2,34,567 grouping. |
 | **GCD & LCM** | `gcd-lcm` | `numbers` (text, required) | — | Greatest common divisor and least common multiple of a list of numbers. |
+| **Gratuity Calculator** | `gratuity` | `wages` (number), `years` (number), `months` (number), `covered` (toggle) | — | Gratuity under the Payment of Gratuity Act — 15/26 of last-drawn wages per year, with the ₹20 lakh ceiling. |
 | **GST Calculator** | `gst-calc` | `amount` (number), `rate` (choice), `mode` (choice), `supply` (choice) | — | Add or remove GST at any rate, and split CGST/SGST or IGST correctly. |
 | **Loan EMI Calculator** | `emi-calc` | `principal` (number), `rate` (number), `years` (number), `months` (number) | — | Monthly EMI, total interest and a year-by-year repayment split. |
 | **Number Base Converter** | `base-convert` | `number` (text, required), `from_base` (number), `to_base` (number) | — | Convert a number between binary, octal, decimal, hex and any base up to 36. |
@@ -579,4 +580,4 @@ Every tool below is a working implementation with its own options and its own pa
 | Tesseract (OCR engine) | binary | 2 tools | `Install Tesseract-OCR, then add its folder to PATH` |
 | tomllib (TOML parsing) | python | 1 tools | `Python 3.11 and newer include it; on 3.10 run pip install tomli` |
 
-Nothing in this table is required: the app and 313 tools run on the standard library alone.
+Nothing in this table is required: the app and 314 tools run on the standard library alone.

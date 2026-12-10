@@ -43,6 +43,7 @@ jobs:
           python tests/test_duration.py
           python tests/test_toml_tool.py
           python tests/test_base58_codec.py
+          python tests/test_gratuity.py
 
       - name: Hostile input (no tool may answer a bad paste with a traceback)
         run: python tests/test_hostile_input.py

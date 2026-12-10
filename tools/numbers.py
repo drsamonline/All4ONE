@@ -976,3 +976,79 @@ def duration_sum(v, ctx):
                             f"{_hhmmss(total)}\n{summary}\n")
         ctx.output(str(target))
     return summary
+
+
+# --------------------------------------------------------------------------
+# Gratuity (Payment of Gratuity Act, 1972)
+# --------------------------------------------------------------------------
+# s.4(2): 15 days' wages for every completed year of service, computed on a
+# 26-day working month. The proviso: a part of a year in excess of six months
+# counts as a full year. s.4(3): the amount payable is capped at ₹20,00,000
+# (notified 29 March 2018, raised from ₹10,00,000). s.4(1): five years of
+# continuous service are required before gratuity is payable at all.
+GRATUITY_CAP = 2_000_000.0
+
+
+@tool(id="gratuity", name="Gratuity Calculator", category="Numbers",
+      summary="Gratuity under the Payment of Gratuity Act — 15/26 of last-drawn wages per year, with the ₹20 lakh ceiling.",
+      keywords="gratuity payment of gratuity act 1972 15/26 20 lakh retirement resignation service",
+      fields=[F.number("wages", "Last drawn monthly wages — basic + dearness allowance (₹)", 30000.0,
+                       minimum=0.0),
+              F.integer("years", "Completed years of service", 10, minimum=0, maximum=60),
+              F.integer("months", "Extra months in the last year", 0, minimum=0, maximum=11),
+              F.flag("covered", "Covered by the Payment of Gratuity Act (15/26) — untick for the 15/30 income-tax convention",
+                     True)])
+def gratuity(v, ctx):
+    try:
+        wages = float(v["wages"])
+        years = int(v["years"])
+        months = int(v["months"])
+    except (TypeError, ValueError):
+        raise ToolError("Wages, years and months have to be numbers")
+    if not math.isfinite(wages) or wages <= 0:
+        raise ToolError("Enter the last drawn monthly wages — basic + dearness allowance")
+    if years < 0 or not 0 <= months <= 11:
+        raise ToolError("Years cannot be negative, and the extra months must be 0 to 11")
+    if years == 0 and months == 0:
+        raise ToolError("Enter how long the person has worked")
+
+    covered = bool(v["covered"])
+    # The proviso to s.4(2) rounds a part-year UP only when it is more than
+    # six months: exactly six months is not "in excess of six months".
+    counted = years + (1 if months > 6 else 0)
+    service = years + months / 12
+    denominator = 26 if covered else 30
+    raw = 15 * wages * counted / denominator
+    capped = covered and raw > GRATUITY_CAP
+    entitlement = min(raw, GRATUITY_CAP) if covered else raw
+    # Five years of continuous service, measured on the service itself and not
+    # on the rounded count — 4 years 11 months rounds to 5 but is not 5 years.
+    eligible = service >= 5
+    payable = entitlement if eligible else 0.0
+
+    ctx.log(f"Service     {years} year(s) {months} month(s) = {service:.2f} years; "
+            f"{counted} counted (s.4(2))")
+    if months == 6:
+        ctx.log("             Six months exactly is not 'in excess of six months', "
+                "so the last year is not rounded up.")
+    ctx.log(f"Wages       ₹{wages:,.2f} a month — basic + dearness allowance only; "
+            "bonus, HRA and overtime are excluded")
+    ctx.log(f"Formula     15 × ₹{wages:,.2f} × {counted} ÷ {denominator} = ₹{raw:,.2f}")
+    if capped:
+        ctx.log(f"Ceiling     capped at ₹{GRATUITY_CAP:,.2f} (s.4(3)); "
+                f"₹{raw - GRATUITY_CAP:,.2f} above it is not payable")
+    if not covered:
+        ctx.log("            15/30 is the income-tax convention for establishments "
+                "outside the Act (s.10(10)); it is not a statutory entitlement, "
+                "and the ₹20 lakh figure is an exemption limit, not a payment cap.")
+    if not eligible:
+        ctx.log(f"Eligibility {service:.2f} years is under five, so nothing is payable "
+                "now (s.4(1)); the five-year bar is waived only on death or disablement.")
+    ctx.log(f"Payable     ₹{payable:,.2f}")
+
+    return {"counted_years": counted,
+            "service_years": round(service, 2),
+            "formula_amount": round(raw, 2),
+            "capped": capped,
+            "eligible": eligible,
+            "payable": round(payable, 2)}

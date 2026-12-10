@@ -4,6 +4,27 @@
 
 ### Added
 
+- **Gratuity Calculator (Numbers, the 409th tool).** The suite could do interest,
+  EMI, discounts and Indian currency formatting, and nothing at all for the one
+  sum an Indian employee is most often told wrong: gratuity. It is here with the
+  statute in the room — s.4(2) of the Payment of Gratuity Act, 1972, 15 days'
+  wages for every completed year, on a **26-day** working month. That 26 is the
+  whole point: 15/30 is the income-tax convention for establishments the Act
+  does not cover, and offering it as "the" formula overpays every covered
+  employee by 15%. Both are here, named, and the tool says which one it used.
+  The proviso to s.4(2) is the second trap and it is pinned exactly: a part-year
+  rounds up only when it is **more** than six months, so 10 years 6 months is 10
+  and 10 years 7 months is 11 — one whole year's gratuity apart on the same
+  wages. The five-year bar in s.4(1) is measured on service, not on the rounded
+  count, so 4 years 11 months shows the accrued figure and pays nothing. The
+  ₹20,00,000 ceiling of s.4(3) caps what is payable while the formula amount
+  stays on screen beside it, so the shortfall is visible instead of swallowed —
+  and it is not applied to the 15/30 convention, where that figure is an
+  exemption limit and not a payment cap. Wages are basic + dearness allowance
+  only; the tool says so rather than quietly taking gross salary. 18 tests in
+  `tests/test_gratuity.py`, every expected figure hand-computed from s.4(2), six
+  mutations red.
+
 - **Base58 Encode / Decode (Encoding, the 408th tool).** The suite had Base64,
   Base32, Ascii85 and hex and no Base58 — the alphabet Bitcoin addresses, IPFS
   hashes and short ids are written in, chosen because it leaves out `0`, `O`, `I`
