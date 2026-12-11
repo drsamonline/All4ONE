@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Save a Page as One File (Network, the 410th tool).** Everything else in this suite
+  works on files you already have. This is for the one thing you don't: a page on the
+  web. It runs monolith — one static Rust binary — to fetch a URL or take a local `.html`
+  and inline every asset: CSS, JS, images, fonts, with the CSP rewritten so the result
+  actually opens offline. A saved page is the same promise the rest of the catalogue
+  makes, applied to something fetched once. A local file works with no network at all.
+
 - **Gratuity Calculator (Numbers, the 409th tool).** The suite could do interest,
   EMI, discounts and Indian currency formatting, and nothing at all for the one
   sum an Indian employee is most often told wrong: gratuity. It is here with the

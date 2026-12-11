@@ -1,6 +1,6 @@
 # All4one — Complete Tool Catalogue
 
-*409 tools · 16 categories · version 4.2.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
+*410 tools · 16 categories · version 4.2.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
 
 Every tool below is a working implementation with its own options and its own page in the app. The **Options** column is the exact set of controls that page shows.
 
@@ -15,7 +15,7 @@ Every tool below is a working implementation with its own options and its own pa
 | PDF | 24 |
 | Media | 20 |
 | Documents | 15 |
-| Network | 24 |
+| Network | 25 |
 | System | 33 |
 | Disk | 17 |
 | Developer | 23 |
@@ -339,7 +339,7 @@ Every tool below is a working implementation with its own options and its own pa
 
 ## Network
 
-*Ports, DNS, HTTP, IP maths and diagnostics · 24 tools*
+*Ports, DNS, HTTP, IP maths and diagnostics · 25 tools*
 
 | Tool | Command | Options | Needs | Description |
 |---|---|---|---|---|
@@ -361,6 +361,7 @@ Every tool below is a working implementation with its own options and its own pa
 | **Normalise a MAC Address** | `mac-format` | `mac` (text, required), `style` (choice) | — | Reformat a MAC address into the style a device or router expects. |
 | **Ping** | `ping-host` | `host` (text, required), `count` (number), `timeout_ms` (number) | — | Send ICMP pings and report round-trip times, loss and reachability. |
 | **Public IP Address** | `public-ip` | `detailed` (toggle) | — | What the internet sees as your address, with country and provider. |
+| **Save a Page as One File** | `page-save` | `source` (text, required), `out` (save as) | — | Fetch a page (or take a local HTML file) and inline every asset into a single self-contained .html that opens offline — no CDN, no font server, no scripts reaching out. |
 | **Scan Ports** | `port-scan` | `host` (text, required), `ports` (text, required), `timeout` (number), `workers` (number) | — | Check a range of TCP ports on a host you own, and list what is open. |
 | **Split a Subnet** | `subnet-split` | `cidr` (text, required), `mode` (choice), `new_prefix` (number), `count` (number) | — | Divide a network into equal smaller subnets, or into a set number of them. |
 | **Subnet Calculator** | `ip-calc` | `cidr` (text, required) | — | Everything about a CIDR: mask, network, broadcast, usable host range and count. |
@@ -580,4 +581,4 @@ Every tool below is a working implementation with its own options and its own pa
 | Tesseract (OCR engine) | binary | 2 tools | `Install Tesseract-OCR, then add its folder to PATH` |
 | tomllib (TOML parsing) | python | 1 tools | `Python 3.11 and newer include it; on 3.10 run pip install tomli` |
 
-Nothing in this table is required: the app and 314 tools run on the standard library alone.
+Nothing in this table is required: the app and 315 tools run on the standard library alone.
