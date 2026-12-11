@@ -612,10 +612,10 @@ class ToolPage(BasePage):
         if self.thread is not None:
             return
         values = self.collect()
-        tool = self.tool.normalise(values)
-        problems = self.tool.validate(tool)
+        tool, problems = self.tool.coerce_values(values)
+        problems = problems + self.tool.validate(tool)
         if problems:
-            QMessageBox.warning(self, "Missing information", "\n".join(problems))
+            QMessageBox.warning(self, "Check these values", "\n".join(problems))
             return
         if self.tool.destructive and self.app.settings.get("confirm_destructive", True):
             answer = QMessageBox.question(

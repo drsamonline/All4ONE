@@ -57,9 +57,12 @@ def execute(tool: Tool, values: dict[str, Any],
             sink(line)
 
     ctx = Context(sink=capture, cancelled=cancelled)
-    payload = tool.normalise(values)
+    try:
+        payload, problems = tool.coerce_values(values)
+    except Exception as exc:  # noqa: BLE001 - a bad field must not crash the app
+        return RunResult(ok=False, error=f"{type(exc).__name__}: {exc}")
 
-    problems = tool.validate(payload)
+    problems = problems + tool.validate(payload)
     if problems:
         return RunResult(ok=False, text="\n".join(lines), error="; ".join(problems))
 

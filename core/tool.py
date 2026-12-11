@@ -66,31 +66,57 @@ class Field:
             raise ValueError(f"{self.key}: {self.kind} needs choices")
 
     # -- conversions -------------------------------------------------------
-    def coerce(self, raw: Any) -> Any:
-        """Turn a raw UI/CLI value into the type the tool expects."""
+    def parse(self, raw: Any) -> tuple[Any, str | None]:
+        """Turn a raw UI/CLI value into the type the tool expects.
+
+        Returns ``(value, problem)``. A value that cannot be read comes back as
+        the field's default with a problem to show, never as an exception: a
+        typed typo is a validation message, not a crash (F-71).
+        """
         if raw is None:
-            return None
+            return None, None
         if self.kind == BOOL:
             if isinstance(raw, str):
-                return raw.strip().lower() in {"1", "true", "yes", "on", "y"}
-            return bool(raw)
+                return raw.strip().lower() in {"1", "true", "yes", "on", "y"}, None
+            return bool(raw), None
         if self.kind == INT:
             text = str(raw).strip()
-            return int(float(text)) if text else (self.default or 0)
+            if not text:
+                return (self.default or 0), None
+            try:
+                return int(float(text)), None
+            except (TypeError, ValueError, OverflowError):
+                return (self.default or 0), f"{self.label} must be a whole number"
         if self.kind == FLOAT:
             text = str(raw).strip()
-            return float(text) if text else (self.default or 0.0)
+            if not text:
+                return (self.default or 0.0), None
+            try:
+                return float(text), None
+            except (TypeError, ValueError, OverflowError):
+                return (self.default or 0.0), f"{self.label} must be a number"
         if self.kind == MULTI:
             if isinstance(raw, (list, tuple)):
-                return list(raw)
+                return list(raw), None
             text = str(raw).strip()
-            return [p.strip() for p in text.split(",") if p.strip()]
+            return [p.strip() for p in text.split(",") if p.strip()], None
+        if self.kind == FILES:
+            # The UI hands back a "|"-joined string, a drop or a test hands back
+            # a list. Keep a list a list: stringifying it gave a tool the text
+            # "['a', 'b']" where it expected two paths.
+            if isinstance(raw, (list, tuple)):
+                return [str(p) for p in raw], None
+            return str(raw), None
         if self.kind == SLIDER:
             try:
-                return float(raw)
-            except (TypeError, ValueError):
-                return float(self.default or 0)
-        return "" if raw is None else str(raw)
+                return float(raw), None
+            except (TypeError, ValueError, OverflowError):
+                return float(self.default or 0), None
+        return ("" if raw is None else str(raw)), None
+
+    def coerce(self, raw: Any) -> Any:
+        """The parsed value alone. Never raises; see :meth:`parse`."""
+        return self.parse(raw)[0]
 
     def default_value(self) -> Any:
         if self.kind == BOOL:
@@ -251,12 +277,33 @@ class Tool:
     def defaults(self) -> dict[str, Any]:
         return {f.key: f.default_value() for f in self.fields}
 
-    def normalise(self, values: dict[str, Any]) -> dict[str, Any]:
+    def coerce_values(self, values: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+        """Coerce every supplied value, collecting what could not be read.
+
+        Returns ``(payload, problems)``. A field that could not be read holds
+        its default, so a caller that ignores the problems still runs a tool on
+        well-typed values rather than on a stray string.
+        """
         out = self.defaults()
+        problems: list[str] = []
         for key, raw in values.items():
             fld = self.field_map().get(key)
-            out[key] = fld.coerce(raw) if fld else raw
-        return out
+            if fld is None:
+                out[key] = raw
+                continue
+            value, problem = fld.parse(raw)
+            out[key] = value
+            if problem:
+                problems.append(problem)
+        return out, problems
+
+    def normalise(self, values: dict[str, Any]) -> dict[str, Any]:
+        """The coerced payload alone, problems discarded.
+
+        Kept for callers that only need the values; use :meth:`coerce_values`
+        where a person should be told what could not be read.
+        """
+        return self.coerce_values(values)[0]
 
     def validate(self, values: dict[str, Any]) -> list[str]:
         problems = []
