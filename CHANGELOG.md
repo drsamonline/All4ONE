@@ -2,7 +2,36 @@
 
 ## Unreleased
 
+### Fixed
+
+- **A typo in a number box is a message, not a traceback.** `Field.coerce` raised
+  `ValueError` for anything it could not read, and `execute()` coerced *before* its
+  `try` — so `execute()`'s "Never raises: failures come back as a `RunResult`" was
+  false for the one input a person actually produces. Both frontends crashed: the
+  desktop page on `run_tool()` before the thread started, and the CLI with a Python
+  traceback instead of a sentence. Every field is now read through
+  `Tool.coerce_values`, which returns the value it could read and a problem for the
+  one it could not ("Count must be a whole number"), the field falls back to its
+  default so a caller that ignores the problems still runs on well-typed values, and
+  `execute()` reports the problem alongside any missing required field in one
+  message. `normalise()` is kept as the values-only form.
+
+  A `files` field given a list was stringified into `"['a', 'b']"`, so a tool asking
+  for two paths received the text of a list; a list now stays a list. The UI's
+  "|"-joined string is unchanged, because that is what the tools already split.
+
+  `tests/test_field_coercion.py` — one case per field kind (14), plus the runner
+  contract on the input that broke it: 22 cases, and four mutations all red (coerce
+  raising again, problems dropped, the runner ignoring them, a list stringified).
+
 ### Added
+
+- **Save a Page as One File (Network, the 410th tool).** Everything else in this suite
+  works on files you already have. This is for the one thing you don't: a page on the
+  web. It runs monolith — one static Rust binary — to fetch a URL or take a local `.html`
+  and inline every asset: CSS, JS, images, fonts, with the CSP rewritten so the result
+  actually opens offline. A saved page is the same promise the rest of the catalogue
+  makes, applied to something fetched once. A local file works with no network at all.
 
 - **Gratuity Calculator (Numbers, the 409th tool).** The suite could do interest,
   EMI, discounts and Indian currency formatting, and nothing at all for the one
