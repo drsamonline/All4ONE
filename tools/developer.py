@@ -672,7 +672,7 @@ def colour_convert(v, ctx):
     c, m, y = (1 - channel / 255 for channel in rgb)
     black = 1 - max(c, m, y)
     result = {
-        "hex": "#%02x%02x%02x" % rgb,
+        "hex": f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}",
         "rgb": f"rgb({rgb[0]}, {rgb[1]}, {rgb[2]})",
         "hsl": f"hsl({hue:.0f}, {saturation * 100:.0f}%, {lightness * 100:.0f}%)",
         "cmyk": f"{c * 100:.0f}%, {m * 100:.0f}%, {y * 100:.0f}%, {black * 100:.0f}%",

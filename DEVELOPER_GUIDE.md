@@ -190,7 +190,12 @@ every push.
 ## Code style
 
 - Standard library first. A new dependency needs a good reason and a `needs` key.
-- `ruff check .` with the config in `pyproject.toml`; line length 100.
+- `python scripts/lint_gate.py` — ruff with the rule set in `ruff.toml` (line length 100),
+  held to the count in `.ruff-baseline`. The gate fails in BOTH directions: a finding
+  beyond the baseline is a new defect, and a count below it is a baseline somebody
+  forgot to lower, which would let the ratchet drift back up. The baseline is `0`;
+  `tests/test_lint_gate.py` proves both directions, and the CI step runs the gate
+  rather than a bare `ruff check .` that could be made advisory again.
 - Tools never print directly — always `ctx.log`, so the console and stdout stay
   in sync.
 - Never build a shell string: pass argument lists to `run_command()`.

@@ -25,7 +25,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core import registry  # noqa: E402
 from core.tool import ToolError  # noqa: E402
-from tools import documents  # noqa: E402
 from tools._util import text_bytes, xml_safe  # noqa: E402
 
 ok = 0
@@ -145,10 +144,10 @@ for tool in text_tools():
         except Exception as exc:     # noqa: BLE001 - the whole point
             crashes.append((tool.id, label, type(exc).__name__, str(exc)[:120]))
 
-check("the matrix covered the text tools (%d tools x %d payloads)"
-      % (covered, len(PAYLOADS)), covered >= 60, covered)
+check(f"the matrix covered the text tools ({covered} tools x {len(PAYLOADS)} payloads)",
+      covered >= 60, covered)
 check("no text tool raises on hostile input", not crashes,
-      "; ".join("%s/%s %s" % (c[0], c[1], c[2]) for c in crashes[:6]))
+      "; ".join(f"{c[0]}/{c[1]} {c[2]}" for c in crashes[:6]))
 check("no text tool hangs on hostile input", not slow, slow[:6])
 
 
@@ -228,5 +227,5 @@ except Exception as exc:  # noqa: BLE001
     check("junk Base64 is refused with a ToolError", False, type(exc).__name__)
 
 
-print("\n%d passed, %d failed" % (ok, fail))
+print(f"\n{ok} passed, {fail} failed")
 sys.exit(0 if fail == 0 else 1)

@@ -7,6 +7,13 @@
 # commit is a review nobody can do, so the gate compares against `.ruff-baseline` and fails only
 # when the count GROWS. Fix something, lower the baseline. Never raise it to get green.
 #
+# WHY THE COUNT IS NO LONGER PARSED IN BASH (2026-12-12). It was, and the parse broke on the
+# day the tree went clean: `ruff check . --statistics` prints NOTHING when there is nothing to
+# report — no "All checks passed!" line — so the fallback that was supposed to read zero never
+# fired and the job died with "could not read a finding count" at 0 findings. A ratchet that
+# cannot report zero can never be satisfied. scripts/lint_gate.py counts findings from ruff's
+# own concise output, so 0 is 0, and tests/test_lint_gate.py proves it against a real ruff.
+#
 # WHY A SELF-TEST. A checker nobody has proven to bite is a checker that passes forever: the
 # job plants a file with two unused imports and an unused local and asserts ruff rejects it,
 # before it looks at the real tree.
@@ -57,34 +64,4 @@ jobs:
           echo "self-test ok"
 
       - name: Measure and ratchet
-        run: |
-          set -eu
-          set +e
-          ruff check . --config ruff.toml --statistics --no-cache > stats.txt 2>&1
-          set -e
-          total="$(grep -oE 'Found [0-9]+ error' stats.txt | grep -oE '[0-9]+' | head -1)"
-          if [ -z "${total:-}" ]; then
-            if grep -q "All checks passed" stats.txt; then
-              total=0
-            else
-              echo "::error::could not read a finding count"; cat stats.txt; exit 1
-            fi
-          fi
-          baseline="$(grep -vE '^[[:space:]]*(#|$)' .ruff-baseline | head -1 | tr -dc '0-9')"
-          echo "baseline $baseline · this run $total"
-          {
-            echo "## Python lint (ruff 0.17.7)"
-            echo ""
-            echo "| | findings |"
-            echo "|---|---|"
-            echo "| baseline | $baseline |"
-            echo "| this run | $total |"
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$total" -gt "$baseline" ]; then
-            echo "::error::ruff findings grew from $baseline to $total"
-            head -20 stats.txt >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          if [ "$total" -lt "$baseline" ]; then
-            echo "::notice::$total is below the $baseline baseline — lower .ruff-baseline to $total"
-          fi
+        run: python scripts/lint_gate.py

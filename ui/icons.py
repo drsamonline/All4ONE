@@ -75,7 +75,7 @@ def svg(name: str, colour: str, size: int = 20, width: float = 1.7) -> bytes:
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="{size}" '
         f'height="{size}" fill="none" stroke="{colour}" stroke-width="{width}" '
         f'stroke-linecap="round" stroke-linejoin="round">{body}</svg>'
-    ).encode("utf-8")
+    ).encode()
 
 
 @lru_cache(maxsize=512)

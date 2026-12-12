@@ -180,7 +180,7 @@ def tree_view(v, ctx):
     walk(root, "", 1)
     ctx.log("\n".join(lines[:4000]))
     if len(lines) > 4000:
-        ctx.log(f"… truncated at 4000 lines")
+        ctx.log("… truncated at 4000 lines")
     return f"{shown} files shown under {root}"
 
 
@@ -285,7 +285,7 @@ def find_duplicates(v, ctx):
 def empty_folder_finder(v, ctx):
     root = need_dir(v["folder"])
     empties = []
-    for dirpath, dirnames, filenames in os.walk(root, topdown=False):
+    for dirpath, _dirnames, _filenames in os.walk(root, topdown=False):
         folder = Path(dirpath)
         if folder == root:
             continue
@@ -894,7 +894,7 @@ def compare_files(v, ctx):
             block_a = fa.read(1 << 16)
             block_b = fb.read(1 << 16)
             if block_a != block_b:
-                for i, (x, y) in enumerate(zip(block_a, block_b)):
+                for i, (x, y) in enumerate(zip(block_a, block_b, strict=False)):
                     if x != y:
                         return {"identical": False, "first_difference_at_byte": offset + i,
                                 "byte_a": x, "byte_b": y,

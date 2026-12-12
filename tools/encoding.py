@@ -14,7 +14,7 @@ from pathlib import Path
 
 from core.tool import F, ToolError, tool
 
-from ._util import human_size, need_file, out_path, read_text, report_table, write_text, text_bytes
+from ._util import human_size, need_file, out_path, read_text, report_table, text_bytes, write_text
 
 
 def _payload(v, key: str = "text") -> str:

@@ -30,7 +30,7 @@ from .widgets import Divider, icon_button, icon_label
 
 
 class Sidebar(QWidget):
-    def __init__(self, window: "MainWindow") -> None:
+    def __init__(self, window: MainWindow) -> None:
         super().__init__()
         self.window = window
         self.setObjectName("Sidebar")

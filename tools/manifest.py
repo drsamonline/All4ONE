@@ -26,7 +26,7 @@ import argparse
 import json
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 SCHEMA = 1
@@ -52,7 +52,7 @@ def manifest_file() -> Path:
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def load() -> dict:
@@ -259,13 +259,20 @@ def main(argv=None) -> int:
     sub.add_parser("status", help="summarise the manifest")
     sub.add_parser("version", help="print the schema this tool understands")
     a = ap.parse_args(argv)
-    if a.cmd == "check":   return cmd_check(a.paths)
-    if a.cmd == "record":  return cmd_record(a.paths, a.producer, a.cls, a.force)
-    if a.cmd == "claim":   return cmd_claim(a.path, a.cls)
-    if a.cmd == "lock":    return cmd_lock(a.reason)
-    if a.cmd == "unlock":  return cmd_unlock()
-    if a.cmd == "status":  return cmd_status()
-    if a.cmd == "version": return cmd_version()
+    if a.cmd == "check":
+        return cmd_check(a.paths)
+    if a.cmd == "record":
+        return cmd_record(a.paths, a.producer, a.cls, a.force)
+    if a.cmd == "claim":
+        return cmd_claim(a.path, a.cls)
+    if a.cmd == "lock":
+        return cmd_lock(a.reason)
+    if a.cmd == "unlock":
+        return cmd_unlock()
+    if a.cmd == "status":
+        return cmd_status()
+    if a.cmd == "version":
+        return cmd_version()
     return 2
 
 

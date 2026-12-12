@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 import statistics as stats
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from core.tool import F, ToolError, tool
 
@@ -450,7 +450,7 @@ def epoch_convert(v, ctx):
                     continue
             else:
                 raise ToolError("Give a Unix timestamp, an ISO date, or 'now'")
-    utc = moment.astimezone(timezone.utc) if moment.tzinfo else \
+    utc = moment.astimezone(UTC) if moment.tzinfo else \
         moment.replace(tzinfo=None)
     return {
         "local": moment.strftime("%Y-%m-%d %H:%M:%S"),
@@ -519,7 +519,7 @@ def working_days(v, ctx):
             try:
                 holidays.add(datetime.strptime(chunk, "%Y-%m-%d").date())
             except ValueError:
-                raise ToolError(f"{chunk!r} is not a YYYY-MM-DD date")
+                raise ToolError(f"{chunk!r} is not a YYYY-MM-DD date") from None
     total = 0
     working = 0
     moment = start
@@ -642,7 +642,7 @@ def statistics_tool(v, ctx):
     try:
         values = [float(item) for item in raw]
     except ValueError:
-        raise ToolError("Give numbers separated by commas or spaces")
+        raise ToolError("Give numbers separated by commas or spaces") from None
     if len(values) < 2:
         raise ToolError("Give at least two numbers")
     values.sort()
@@ -768,7 +768,7 @@ def rounding(v, ctx):
             step = {"Nearest 5": 5, "Nearest 10": 10, "Nearest 100": 100}[mode]
             result = round(value / step) * step
         out.append(result)
-    rows = [{"input": original, "rounded": rounded} for original, rounded in zip(values, out)]
+    rows = [{"input": original, "rounded": rounded} for original, rounded in zip(values, out, strict=True)]
     ctx.log(report_table(rows))
     return {"values": out, "total": round(sum(out), 6)}
 
@@ -1004,7 +1004,7 @@ def gratuity(v, ctx):
         years = int(v["years"])
         months = int(v["months"])
     except (TypeError, ValueError):
-        raise ToolError("Wages, years and months have to be numbers")
+        raise ToolError("Wages, years and months have to be numbers") from None
     if not math.isfinite(wages) or wages <= 0:
         raise ToolError("Enter the last drawn monthly wages — basic + dearness allowance")
     if years < 0 or not 0 <= months <= 11:

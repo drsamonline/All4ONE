@@ -13,7 +13,7 @@ import os
 import platform
 import shutil
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 
 IS_WINDOWS = platform.system() == "Windows"
 IS_MAC = platform.system() == "Darwin"
@@ -113,7 +113,7 @@ DEPS: dict[str, Dependency] = {
 }
 
 
-@lru_cache(maxsize=None)
+@cache
 def _module_available(name: str) -> bool:
     try:
         return importlib.util.find_spec(name) is not None
@@ -121,7 +121,7 @@ def _module_available(name: str) -> bool:
         return False
 
 
-@lru_cache(maxsize=None)
+@cache
 def _binary_available(names: tuple[str, ...]) -> bool:
     for name in names:
         if shutil.which(name):

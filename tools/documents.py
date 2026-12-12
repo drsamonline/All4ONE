@@ -80,7 +80,7 @@ def xlsx_to_csv(v, ctx):
             continue
         header = [str(cell) if cell is not None else f"column_{i + 1}"
                   for i, cell in enumerate(rows[0])]
-        body = [dict(zip(header, ("" if cell is None else cell for cell in row)))
+        body = [dict(zip(header, ("" if cell is None else cell for cell in row), strict=False))
                 for row in rows[1:]]
         target = out_dir / f"{path.stem}-{sheet.title}.csv"
         write_csv(target, body, header)
@@ -243,7 +243,7 @@ def text_to_docx(v, ctx):
     # than handing the user a traceback for text they pasted.
     clean = xml_safe(text)
     if clean != text:
-        dropped = sum(1 for a, b in zip(text, clean) if a != b)
+        dropped = sum(1 for a, b in zip(text, clean, strict=False) if a != b)
         ctx.log(f"note: {dropped} character(s) that Word cannot store were "
                 f"replaced with \ufffd")
     document = docx_module.Document()

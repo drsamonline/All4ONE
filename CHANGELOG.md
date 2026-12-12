@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Changed
+
+- **The lint step is a gate, and the Python is clean.** `ruff check .` ran with
+  `continue-on-error: true`, so 54 findings stood on `main` and every run was green:
+  an unbound loop variable in `json_to_csv`'s flatten helper, five `raise` statements
+  inside `except` with no `from`, `zip()` over sequences that are not the same length,
+  seven `if x: return y` lines, percent-formatting, unused imports. All 54 are fixed
+  and `scripts/lint_gate.py` replaces the advisory step: it fails when the count grows
+  AND when it falls below `.ruff-baseline`, so the ratchet keeps what it gained. The
+  fixes are behaviour-preserving except where the old code was the defect — the
+  flatten helper now takes its sink as a parameter instead of closing over the loop
+  variable, and the three `zip()` calls over a fixed-width palette are `strict=True`.
+  `tests/test_lint_gate.py` (21 checks) proves the rule, both directions end to end
+  against a real ruff, and that the CI step is still wired and not advisory.
+
+  Two things were found while doing it. `python-lint.yml` already carried a ratchet —
+  and its bash count parser **could not report zero**: `ruff check . --statistics`
+  prints nothing at all when there is nothing to report, so the `All checks passed`
+  fallback never fired and the job died with `could not read a finding count` on the
+  day the tree went clean. A ratchet that cannot read zero can never be satisfied. It
+  now runs `scripts/lint_gate.py`, and the advisory step in `ci.yml` is gone, so lint
+  has one owner.
+  The prose tool counts in `README.md`, `INSTALLATION.md`, `PRIVACY.md` and the README
+  card said 410 against a registry of 411 (Listening Ports), so `scripts/audit.py` was
+  red on `main`; they say 411 now.
+
 ### Added
 
 - **Listening Ports** (Network, 411 tools). The one of the four "port from the shell"

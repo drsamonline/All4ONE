@@ -17,9 +17,9 @@ from ._util import (
     need_file,
     out_path,
     report_table,
+    text_bytes,
     write_csv,
     write_text,
-    text_bytes,
 )
 
 
