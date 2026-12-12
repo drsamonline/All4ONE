@@ -12,7 +12,16 @@ from pathlib import Path
 from core.tool import F, ToolError, tool
 
 from . import _qsv
-from ._util import human_size, need_file, out_path, read_text, report_table, write_csv, write_text, text_bytes
+from ._util import (
+    human_size,
+    need_file,
+    out_path,
+    read_text,
+    report_table,
+    text_bytes,
+    write_csv,
+    write_text,
+)
 
 
 def _json_input(v) -> object:
@@ -102,7 +111,7 @@ def json_extract(v, ctx):
                 current = current[int(step)]
                 continue
             except (ValueError, IndexError):
-                raise ToolError(f"No list item {step!r}")
+                raise ToolError(f"No list item {step!r}") from None
         if not isinstance(current, dict) or step not in current:
             available = ", ".join(list(current)[:12]) if isinstance(current, dict) else "not an object"
             raise ToolError(f"No key {step!r} (available: {available})")
@@ -129,23 +138,22 @@ def json_to_csv(v, ctx):
             data = [data]
     if not isinstance(data, list):
         raise ToolError("Expected a JSON array of objects")
+    def flatten(prefix: str, value, sink: dict[str, object]) -> None:
+        if isinstance(value, dict):
+            for key, inner in value.items():
+                flatten(f"{prefix}{key}.", inner, sink)
+        elif isinstance(value, list):
+            sink[prefix.rstrip(".")] = json.dumps(value, ensure_ascii=False)
+        else:
+            sink[prefix.rstrip(".")] = value
+
     rows = []
     for record in data[:v["limit"] or None]:
         if not isinstance(record, dict):
             rows.append({"value": record})
             continue
         flat: dict[str, object] = {}
-
-        def flatten(prefix: str, value):
-            if isinstance(value, dict):
-                for key, inner in value.items():
-                    flatten(f"{prefix}{key}.", inner)
-            elif isinstance(value, list):
-                flat[prefix.rstrip(".")] = json.dumps(value, ensure_ascii=False)
-            else:
-                flat[prefix.rstrip(".")] = value
-
-        flatten("", record)
+        flatten("", record, flat)
         rows.append(flat)
     columns = list(dict.fromkeys(key for row in rows for key in row))
     target = write_csv(out_path(v["output"], "data.csv"), rows, columns)
@@ -220,7 +228,7 @@ def json_diff(v, ctx):
             if len(x) != len(y):
                 changes.append({"path": path or "(root)", "change": "length",
                                 "before": str(len(x)), "after": str(len(y))})
-            for index, (item_a, item_b) in enumerate(zip(x, y)):
+            for index, (item_a, item_b) in enumerate(zip(x, y, strict=False)):
                 walk(item_a, item_b, f"{path}.{index}".lstrip("."))
         elif x != y:
             changes.append({"path": path or "(root)", "change": "changed",
@@ -823,7 +831,7 @@ def sqlite_query(v, ctx):
     try:
         cursor = connection.execute(statement)
         columns = [d[0] for d in cursor.description or []]
-        rows = [dict(zip(columns, row)) for row in cursor.fetchmany(v["limit"])]
+        rows = [dict(zip(columns, row, strict=False)) for row in cursor.fetchmany(v["limit"])]
         ctx.log(report_table(rows[:200], columns))
         if v["output"].strip():
             target = write_csv(out_path(v["output"], "query.csv"), rows, columns)
@@ -883,7 +891,7 @@ def sqlite_to_csv(v, ctx):
     try:
         cursor = connection.execute(f'SELECT * FROM "{table}"')
         columns = [d[0] for d in cursor.description or []]
-        rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
+        rows = [dict(zip(columns, row, strict=False)) for row in cursor.fetchall()]
     except sqlite3.Error as exc:
         raise ToolError(f"Could not read {table!r}: {exc}") from exc
     finally:
@@ -967,7 +975,7 @@ def toml_inspect(v, ctx):
         import tomllib as toml  # Python 3.11+
     except ModuleNotFoundError:                      # Python 3.10
         try:
-            import tomli as toml                     # noqa: F401
+            import tomli as toml  # noqa: F401
         except ModuleNotFoundError as exc:
             raise ToolError(
                 "Reading TOML needs Python 3.11 or newer (it is built in), "

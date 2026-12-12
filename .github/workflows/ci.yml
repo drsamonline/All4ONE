@@ -46,6 +46,7 @@ jobs:
           python tests/test_gratuity.py
           python tests/test_field_coercion.py
           python tests/test_choice_validation.py
+          python tests/test_lint_gate.py
 
       - name: Hostile input (no tool may answer a bad paste with a traceback)
         run: python tests/test_hostile_input.py
@@ -60,9 +61,8 @@ jobs:
             exit 1
           }
 
-      - name: Lint (advisory)
-        continue-on-error: true
-        run: ruff check .
+      - name: Lint (gate)
+        run: python scripts/lint_gate.py
 
       - name: CLI smoke test
         run: |

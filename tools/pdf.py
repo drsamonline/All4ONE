@@ -293,7 +293,7 @@ def pdf_extract_images(v, ctx):
         except Exception:  # noqa: BLE001
             continue
         for number, image in enumerate(images, start=1):
-            name = image.name if image.name and "." in image.name else f"image.png"
+            name = image.name if image.name and "." in image.name else "image.png"
             target = out_dir / f"p{index:03d}-{number}-{Path(name).name}"
             try:
                 target.write_bytes(image.data)

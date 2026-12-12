@@ -2,6 +2,7 @@
 
     python tests/test_encoding.py
 """
+import base64 as _b64
 import sys
 from pathlib import Path
 
@@ -38,7 +39,6 @@ def check(name, cond, detail=""):
 
 
 # A round trip, and the URL-safe alphabet.
-import base64 as _b64
 
 for sample in ("héllo, world", "नमस्ते", "plain ascii"):
     encoded = _b64.b64encode(sample.encode("utf-8")).decode("ascii")
@@ -61,5 +61,5 @@ for junk in ("!!!!", "not base64!!", "===="):
     except ToolError as exc:
         check("junk is refused: " + junk, "Not valid Base64" in str(exc), exc)
 
-print("\n%d passed, %d failed" % (ok, fail))
+print(f"\n{ok} passed, {fail} failed")
 sys.exit(0 if fail == 0 else 1)

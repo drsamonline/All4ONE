@@ -238,12 +238,11 @@ def email_dns_check(v, ctx):
         results[record] = out.strip() or "(none)"
         ctx.log(f"--- {record} ---")
         ctx.log(results[record][:1200])
-    for record in ("TXT",):
-        if resolver:
-            _, out, _ = run_command([resolver, "-type=TXT", "_dmarc." + domain], timeout=60)
-            ctx.log("--- DMARC ---")
-            ctx.log((out.strip() or "(none)")[:800])
-            results["DMARC"] = out.strip()
+    if resolver:
+        _, out, _ = run_command([resolver, "-type=TXT", "_dmarc." + domain], timeout=60)
+        ctx.log("--- DMARC ---")
+        ctx.log((out.strip() or "(none)")[:800])
+        results["DMARC"] = out.strip()
     return {"domain": domain, "mx": "see output", "spf": "see TXT above"}
 
 
@@ -313,7 +312,7 @@ def port_check(v, ctx):
         with socket.create_connection((host, port), timeout=v["timeout"]):
             elapsed = (time.perf_counter() - started) * 1000
             return {"host": host, "port": port, "open": True, "connect_ms": round(elapsed, 1)}
-    except (socket.timeout, TimeoutError):
+    except TimeoutError:
         return {"host": host, "port": port, "open": False, "reason": "timed out"}
     except socket.gaierror as exc:
         raise ToolError(f"Could not resolve {host}: {exc}") from exc
@@ -605,7 +604,7 @@ def tls_certificate(v, ctx):
             with context.wrap_socket(raw, server_hostname=host) as secure:
                 certificate = secure.getpeercert()
                 protocol = secure.version()
-    except (ssl.SSLError, socket.error, OSError) as exc:
+    except (ssl.SSLError, OSError) as exc:
         raise ToolError(f"Could not read the certificate: {exc}") from exc
     expires = certificate.get("notAfter", "")
     days_left = None
