@@ -117,7 +117,15 @@ def cmd_run(args: argparse.Namespace) -> int:
             key, _, val = pair.partition("=")
             values[key.strip()] = val
     result = execute(t, values, sink=print)
-    return 0 if result.ok else 1
+    if result.ok:
+        return 0
+    # The runner's whole contract is "failures come back as a RunResult", so the
+    # one thing the CLI must not do is drop that sentence and exit 1 in silence:
+    # a person who typed `--algorithm banana` saw nothing at all.
+    if result.text:
+        print(result.text)
+    print(result.error or "Failed.", file=sys.stderr)
+    return 1
 
 
 def build_parser() -> argparse.ArgumentParser:

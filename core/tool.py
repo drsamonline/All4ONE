@@ -13,8 +13,9 @@ Nothing here imports a GUI toolkit, so the engine stays usable headless.
 from __future__ import annotations
 
 import inspect
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any
 
 # --------------------------------------------------------------------------
 # Field kinds understood by the UI and the CLI
@@ -306,12 +307,27 @@ class Tool:
         return self.coerce_values(values)[0]
 
     def validate(self, values: dict[str, Any]) -> list[str]:
+        """What is wrong with an already-coerced payload.
+
+        A ``choice`` value outside its own list is reported here, not silently
+        run: the UI can only offer the list, so a value from elsewhere (a stale
+        saved state, a script, ``--format banana``) used to reach the tool and
+        do whatever the tool does with an unknown mode. An empty value is left
+        to ``required`` so a choice field with no default is not flagged twice.
+        """
         problems = []
         for fld in self.fields:
             if fld.show_if and not values.get(fld.show_if):
                 continue
-            if fld.required and not str(values.get(fld.key) or "").strip():
+            value = values.get(fld.key)
+            if fld.required and not str(value or "").strip():
                 problems.append(f"{fld.label} is required")
+                continue
+            if fld.kind == CHOICE and fld.choices:
+                text = "" if value is None else str(value)
+                if text and text not in fld.choices:
+                    problems.append(
+                        f"{fld.label} must be one of: {', '.join(fld.choices)}")
         return problems
 
     def accepts_files(self) -> list[Field]:
