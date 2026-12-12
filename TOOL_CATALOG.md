@@ -1,6 +1,6 @@
 # All4one — Complete Tool Catalogue
 
-*410 tools · 16 categories · version 4.3.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
+*411 tools · 16 categories · version 4.3.0 · generated from the live registry by `scripts/catalogue.py` — do not edit by hand.*
 
 Every tool below is a working implementation with its own options and its own page in the app. The **Options** column is the exact set of controls that page shows.
 
@@ -15,7 +15,7 @@ Every tool below is a working implementation with its own options and its own pa
 | PDF | 24 |
 | Media | 20 |
 | Documents | 15 |
-| Network | 25 |
+| Network | 26 |
 | System | 33 |
 | Disk | 17 |
 | Developer | 23 |
@@ -339,7 +339,7 @@ Every tool below is a working implementation with its own options and its own pa
 
 ## Network
 
-*Ports, DNS, HTTP, IP maths and diagnostics · 25 tools*
+*Ports, DNS, HTTP, IP maths and diagnostics · 26 tools*
 
 | Tool | Command | Options | Needs | Description |
 |---|---|---|---|---|
@@ -357,6 +357,7 @@ Every tool below is a working implementation with its own options and its own pa
 | **Inspect HTTP Headers** | `http-headers` | `url` (text, required) | — | Check a site's status, security headers and redirect chain without downloading it. |
 | **Is an IP in a Subnet?** | `ip-in-subnet` | `address` (text, required), `network` (text, required) | — | Check whether an address belongs to a network, and explain why. |
 | **List Every Address in a Range** | `cidr-list` | `cidr` (text, required), `limit` (number), `output` (save as) | — | Print every usable address in a subnet — for inventories and firewall lists. |
+| **Listening Ports** | `listening-ports` | `protocol` (choice), `named_only` (toggle), `limit` (number) | — | Every port this machine is listening on, with the process that holds it. |
 | **Local Network Info** | `local-interfaces` | — | — | This machine's name, addresses, gateway and active interface details. |
 | **Normalise a MAC Address** | `mac-format` | `mac` (text, required), `style` (choice) | — | Reformat a MAC address into the style a device or router expects. |
 | **Ping** | `ping-host` | `host` (text, required), `count` (number), `timeout_ms` (number) | — | Send ICMP pings and report round-trip times, loss and reachability. |
@@ -581,4 +582,4 @@ Every tool below is a working implementation with its own options and its own pa
 | Tesseract (OCR engine) | binary | 2 tools | `Install Tesseract-OCR, then add its folder to PATH` |
 | tomllib (TOML parsing) | python | 1 tools | `Python 3.11 and newer include it; on 3.10 run pip install tomli` |
 
-Nothing in this table is required: the app and 315 tools run on the standard library alone.
+Nothing in this table is required: the app and 316 tools run on the standard library alone.

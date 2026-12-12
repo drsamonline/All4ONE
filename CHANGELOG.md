@@ -4,6 +4,17 @@
 
 ### Added
 
+- **Listening Ports** (Network, 411 tools). The one of the four "port from the shell"
+  tools that All4ONE did not already have: every socket this machine is listening on,
+  with the port, the protocol, the address and **the process that holds it** — from
+  psutil when it is installed, from `/proc/net/tcp` + a socket-inode walk on Linux,
+  from `netstat -ano` on Windows and `lsof -nP -i` on macOS otherwise, and the report
+  says which source answered. A socket with no visible owner says so instead of
+  showing a blank. `tests/test_listening_ports.py` opens a real TCP listener and a
+  real UDP socket on ephemeral ports and asserts both come back with the process
+  named — through psutil *and* through the `/proc` fallback, because the failure mode
+  of a ports tool is a table of the right shape with nothing in it.
+
 - **qsv as an optional CSV engine, for the files Python cannot hold.** "Filter &
   Sort CSV" read the whole file into a list of dicts before it filtered anything. On
   a 76 MB, 2,000,000-row file that was **5.58 s and 1,269 MB of RSS** — seventeen

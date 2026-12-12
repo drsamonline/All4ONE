@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 import platform
 import re
 import socket
 import ssl
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -695,3 +697,146 @@ def whois_lookup(v, ctx):
                                r"updated|name server|status|org|country)", line.strip())]
     ctx.log("\n".join(interesting[:40]) or text[:1500])
     return f"{len(interesting)} key line(s) for {domain}"
+
+
+@tool(id="listening-ports", name="Listening Ports", category="Network",
+      summary="Every port this machine is listening on, with the process that holds it.",
+      keywords="ports listen netstat ss lsof socket bind 0.0.0.0",
+      fields=[F.choice("protocol", "Protocol", ["Both", "TCP", "UDP"], "Both"),
+              F.flag("named_only", "Only ports with a visible process", False),
+              F.integer("limit", "Show", 100, minimum=1, maximum=2000)])
+def listening_ports(v, ctx):
+    """Listening sockets, from psutil when it is there and from the OS otherwise.
+
+    The three sources are not equivalent, and the report says which one answered:
+    psutil gives the owning process for both protocols; /proc/net/tcp gives the
+    socket and needs an inode→pid walk; `lsof` and `netstat` are external commands.
+    A port is only as useful as the process behind it, so an entry with no visible
+    owner says so rather than showing a blank.
+    """
+    want = v["protocol"].lower()
+    rows: list[dict] = []
+    source = ""
+
+    try:
+        import psutil
+
+        kind = "inet" if want == "both" else want
+        for conn in psutil.net_connections(kind=kind):
+            stream = conn.type == socket.SOCK_STREAM
+            # TCP is listening when it says so; a bound UDP socket has no LISTEN
+            # state at all, which is psutil's CONN_NONE.
+            listening = conn.status == psutil.CONN_LISTEN or (
+                not stream and conn.status in (psutil.CONN_NONE, ""))
+            if not listening:
+                continue
+            name = ""
+            if conn.pid:
+                try:
+                    name = psutil.Process(conn.pid).name()
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    name = ""
+            rows.append({
+                "address": f"{conn.laddr.ip}:{conn.laddr.port}" if conn.laddr else "",
+                "port": conn.laddr.port if conn.laddr else "",
+                "protocol": "TCP" if stream else "UDP",
+                "pid": conn.pid or "",
+                "process": name,
+            })
+        source = f"psutil {psutil.__version__}"
+    except ImportError:
+        rows, source = _ports_without_psutil(want, ctx)
+    except (psutil.AccessDenied, PermissionError):  # type: ignore[name-defined]
+        rows, source = _ports_without_psutil(want, ctx)
+        ctx.log("! psutil could not read the socket table; falling back to the OS")
+
+    if v["named_only"]:
+        rows = [r for r in rows if r["process"]]
+    rows.sort(key=lambda r: (int(r["port"]) if str(r["port"]).isdigit() else 0, r["protocol"]))
+    if v["limit"]:
+        rows = rows[: v["limit"]]
+    if not rows:
+        raise ToolError("Nothing is listening on this machine, or this account cannot see the "
+                        "socket table (a listening port below 1024 often needs a privileged account).")
+
+    ctx.output(report_table(rows, ["port", "protocol", "address", "pid", "process"]))
+    ctx.log(f"source: {source}")
+    return f"{len(rows)} listening socket(s) — via {source}"
+
+
+def _ports_without_psutil(want: str, ctx) -> tuple[list[dict], str]:
+    """The OS's own answer: /proc on Linux, lsof on macOS, netstat on Windows."""
+    rows: list[dict] = []
+    if sys.platform.startswith("linux") and Path("/proc/net/tcp").exists():
+        owners = _proc_inode_owners()
+        for proto, name in (("tcp", "TCP"), ("tcp6", "TCP"), ("udp", "UDP"), ("udp6", "UDP")):
+            if want != "both" and want != name.lower():
+                continue
+            path = Path(f"/proc/net/{proto}")
+            if not path.exists():
+                continue
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines()[1:]:
+                parts = line.split()
+                if len(parts) < 10:
+                    continue
+                # 0A = LISTEN for TCP; UDP sockets have no state, so 07 is what shows
+                if name == "TCP" and parts[3] != "0A":
+                    continue
+                if name == "UDP" and parts[3] not in ("07", "01"):
+                    continue
+                address, port_hex = parts[1].rsplit(":", 1)
+                ip = ".".join(str(int(address[i:i + 2], 16)) for i in (6, 4, 2, 0)) \
+                    if len(address) == 8 else f"[{address}]"
+                pid, process = owners.get(parts[9], ("", ""))
+                rows.append({"address": f"{ip}:{int(port_hex, 16)}", "port": int(port_hex, 16),
+                             "protocol": name, "pid": pid, "process": process})
+        return rows, "/proc/net (no psutil)"
+
+    if WINDOWS:
+        code, out, _ = run_command(["netstat", "-ano"], ctx)
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) < 5 or parts[0].upper() not in ("TCP", "UDP"):
+                continue
+            if want != "both" and parts[0].upper() != want.upper():
+                continue
+            if parts[0].upper() == "TCP" and parts[3].upper() != "LISTENING":
+                continue
+            rows.append({"address": parts[1], "port": parts[1].rsplit(":", 1)[-1],
+                         "protocol": parts[0].upper(), "pid": parts[-1], "process": ""})
+        return rows, "netstat -ano"
+
+    exe = which("lsof")
+    if exe:
+        code, out, _ = run_command([exe, "-nP", "-i"], ctx)
+        for line in out.splitlines()[1:]:
+            parts = line.split()
+            if len(parts) < 9 or "(LISTEN)" not in line and "UDP" not in line:
+                continue
+            if want != "both" and want.upper() not in line.upper():
+                continue
+            rows.append({"address": parts[8], "port": parts[8].rsplit(":", 1)[-1],
+                         "protocol": "TCP" if "TCP" in line.upper() else "UDP",
+                         "pid": parts[1], "process": parts[0]})
+        return rows, "lsof -nP -i"
+    return [], "nothing available"
+
+
+def _proc_inode_owners() -> dict[str, tuple[str, str]]:
+    """socket inode → (pid, process name), read from /proc/<pid>/fd. Linux only."""
+    owners: dict[str, tuple[str, str]] = {}
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            comm = (entry / "comm").read_text(encoding="utf-8", errors="replace").strip()
+            for fd in (entry / "fd").iterdir():
+                try:
+                    target = os.readlink(fd)
+                except OSError:
+                    continue
+                if target.startswith("socket:["):
+                    owners[target[8:-1]] = (entry.name, comm)
+        except (OSError, PermissionError):
+            continue
+    return owners
