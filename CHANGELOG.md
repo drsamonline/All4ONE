@@ -14,8 +14,16 @@
   fixes are behaviour-preserving except where the old code was the defect — the
   flatten helper now takes its sink as a parameter instead of closing over the loop
   variable, and the three `zip()` calls over a fixed-width palette are `strict=True`.
-  `tests/test_lint_gate.py` (18 checks) proves the rule, both directions end to end
+  `tests/test_lint_gate.py` (21 checks) proves the rule, both directions end to end
   against a real ruff, and that the CI step is still wired and not advisory.
+
+  Two things were found while doing it. `python-lint.yml` already carried a ratchet —
+  and its bash count parser **could not report zero**: `ruff check . --statistics`
+  prints nothing at all when there is nothing to report, so the `All checks passed`
+  fallback never fired and the job died with `could not read a finding count` on the
+  day the tree went clean. A ratchet that cannot read zero can never be satisfied. It
+  now runs `scripts/lint_gate.py`, and the advisory step in `ci.yml` is gone, so lint
+  has one owner.
   The prose tool counts in `README.md`, `INSTALLATION.md`, `PRIVACY.md` and the README
   card said 410 against a registry of 411 (Listening Ports), so `scripts/audit.py` was
   red on `main`; they say 411 now.

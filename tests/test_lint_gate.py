@@ -91,13 +91,20 @@ else:
         check("end to end: a baseline with no number fails the gate, never passes it",
               result.returncode == 2, result.stdout + result.stderr)
 
-# --- the gate is wired into CI and cannot be made advisory -----------------------------
-workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-check("CI runs the gate", "python scripts/lint_gate.py" in workflow)
-check("the lint step is not continue-on-error",
-      "continue-on-error: true\n        run: python scripts/lint_gate.py" not in workflow)
-check("the bare advisory `ruff check .` step is gone",
-      "run: ruff check .\n" not in workflow)
+# --- the gate is wired into CI, in one place, and cannot be made advisory ---------------
+ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+lint = (ROOT / ".github" / "workflows" / "python-lint.yml").read_text(encoding="utf-8")
+check("python-lint.yml runs the gate", "python scripts/lint_gate.py" in lint)
+check("the gate step in python-lint.yml is not continue-on-error",
+      "continue-on-error: true\n        run: python scripts/lint_gate.py" not in lint)
+check("the bash count parser that could not read zero is gone",
+      'total="$(grep' not in lint)
+check("the workflow no longer shells out to ruff itself",
+      "ruff check . --config" not in lint)
+check("ci.yml no longer carries a second, advisory ruff step",
+      "ruff check .\n" not in ci)
+check("lint has one owner: the gate appears in exactly one workflow",
+      "python scripts/lint_gate.py" in lint and "python scripts/lint_gate.py" not in ci)
 
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(0 if fail == 0 else 1)

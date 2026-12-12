@@ -61,9 +61,6 @@ jobs:
             exit 1
           }
 
-      - name: Lint (gate)
-        run: python scripts/lint_gate.py
-
       - name: CLI smoke test
         run: |
           python main.py list | head -20
