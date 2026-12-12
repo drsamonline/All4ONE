@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Added
+
+- **qsv as an optional CSV engine, for the files Python cannot hold.** "Filter &
+  Sort CSV" read the whole file into a list of dicts before it filtered anything. On
+  a 76 MB, 2,000,000-row file that was **5.58 s and 1,269 MB of RSS** — seventeen
+  times the file — and the answer only appeared once every row had been parsed. When
+  `qsv` is on `PATH` and the file is over 5 MB, the same request is streamed through
+  `search → sort → select → slice` in **1.62 s and 30 MB**, byte-identical output
+  (same rows, same order, same CRLF). The report says which engine ran.
+
+  Nothing is required: no qsv, a small file, a comparison operator qsv's prebuilt
+  binaries cannot express, or a qsv that fails all fall back to the Python path, and
+  a swap is logged rather than hidden. `ALL4ONE_QSV` points at a binary that is not
+  on `PATH`; `ALL4ONE_QSV_MIN_BYTES` moves the threshold.
+
+  The parity tests are the point: `tests/test_qsv_engine.py` runs the same request
+  through both engines and compares the files byte for byte, including the two cases
+  that made this module necessary — qsv sorts `60` before `460` unless told
+  `--numeric`, and writes LF where the `csv` module writes CRLF.
+
 ### Fixed
 
 - **A typo in a number box is a message, not a traceback.** `Field.coerce` raised

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from core.tool import F, ToolError, tool
 
+from . import _qsv
 from ._util import human_size, need_file, out_path, read_text, report_table, write_csv, write_text, text_bytes
 
 
@@ -350,7 +351,26 @@ def csv_info(v, ctx):
               F.integer("limit", "Maximum rows (0 = all)", 0, minimum=0),
               F.save("output", "Save result to", required=True)])
 def csv_query(v, ctx):
-    columns, rows = _csv_read(need_file(v["file"]))
+    source = need_file(v["file"])
+    column = v["column"].strip()
+    # qsv streams; the Python path below materialises every row. Which one runs is
+    # decided by the operator and the file size, and the report says so.
+    exe = _qsv.usable(source, v["operator"] if column else "")
+    if exe:
+        target = out_path(v["output"], "filtered.csv")
+        try:
+            count = _qsv.query(
+                exe, source, target,
+                column=column, operator=v["operator"], value=v["value"],
+                sort_by=v["sort_by"].strip(), descending=v["descending"],
+                keep=v["keep"].strip(), limit=v["limit"],
+            )
+        except Exception as exc:  # noqa: BLE001 - any qsv failure falls back to Python
+            ctx.log(f"! qsv could not run ({exc}); reading the file in Python instead")
+        else:
+            ctx.output(str(target))
+            return f"{count} row(s) → {target}  (via {_qsv.describe(exe)})"
+    columns, rows = _csv_read(source)
     column = v["column"].strip()
     if column:
         if column not in columns:
