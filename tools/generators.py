@@ -543,10 +543,10 @@ def colour_palette(v, ctx):
         rgb = colorsys.hls_to_rgb(hue, lightness, saturation)
         hues.append((tuple(int(channel * 255) for channel in rgb), hue))
     rows = []
-    for rgb, hue in hues:
-        hex_code = "#%02x%02x%02x" % rgb
+    for rgb, _hue in hues:
+        hex_code = f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
         luminance = sum(channel / 255 * weight for channel, weight in
-                        zip(rgb, (0.2126, 0.7152, 0.0722)))
+                        zip(rgb, (0.2126, 0.7152, 0.0722), strict=True))
         rows.append({"hex": hex_code, "rgb": f"{rgb[0]}, {rgb[1]}, {rgb[2]}",
                      "text on it": "dark text" if luminance > 0.5 else "light text"})
         ctx.log(f"{hex_code}   rgb({rows[-1]['rgb']})")

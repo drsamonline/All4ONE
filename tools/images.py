@@ -584,7 +584,7 @@ def image_colours(v, ctx):
     total = sum(count for count, _ in counts) or 1
     for count, index in counts[:v["count"]]:
         rgb = tuple(palette[index * 3:index * 3 + 3])
-        rows.append({"hex": "#%02x%02x%02x" % rgb, "rgb": ", ".join(map(str, rgb)),
+        rows.append({"hex": f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}", "rgb": ", ".join(map(str, rgb)),
                      "share": f"{count / total * 100:.1f}%"})
     ctx.log("\n".join(f"{r['hex']}  {r['share']}  ({r['rgb']})" for r in rows))
     return rows

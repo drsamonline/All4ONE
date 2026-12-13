@@ -18,8 +18,8 @@ from ._util import (
     out_path,
     read_text,
     report_table,
-    write_text,
     text_bytes,
+    write_text,
 )
 
 

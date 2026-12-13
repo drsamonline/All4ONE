@@ -78,7 +78,7 @@ def duplicate_images(v, ctx):
             if other_index in used:
                 continue
             other_sig, other_path = signatures[other_index]
-            diff = sum(abs(a - b) for a, b in zip(first_sig, other_sig)) / len(first_sig)
+            diff = sum(abs(a - b) for a, b in zip(first_sig, other_sig, strict=False)) / len(first_sig)
             similarity = max(0.0, 100 - diff / 2.55)
             if similarity >= v["threshold"]:
                 group.append(other_path)
@@ -133,7 +133,7 @@ def csv_compare(v, ctx):
         if len(rows_a) != len(rows_b):
             changes.append({"key": "-", "change": "row count",
                             "detail": f"{len(rows_a)} vs {len(rows_b)}"})
-        for index, (row_a, row_b) in enumerate(zip(rows_a, rows_b), start=2):
+        for index, (row_a, row_b) in enumerate(zip(rows_a, rows_b, strict=False), start=2):
             differences = [column for column in columns_a
                            if str(row_a.get(column)) != str(row_b.get(column))]
             if differences:

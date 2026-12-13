@@ -60,7 +60,7 @@ python main.py list
 python main.py run word-count --text "hello world"
 ```
 
-Requires Python 3.10 or newer. No packages at all: the core and 410 tools use the
+Requires Python 3.10 or newer. No packages at all: the core and 411 tools use the
 standard library only.
 
 ### With the desktop UI
@@ -98,6 +98,7 @@ those tools say "needs setup" and everything else keeps working.
 | 7-Zip | program | 7z and RAR archives |
 | LibreOffice (`soffice`) | program | Office → PDF |
 | git | program | the git tools |
+| qsv | program | fast CSV engine for large files (over 5 MB); without it the CSV tools read the file in Python |
 
 ```bash
 pip install -r requirements-optional.txt

@@ -1,0 +1,5 @@
+# Findings at the introduction of this gate. Lower it when you fix something;
+# never raise it to get a green run. The gate is scripts/lint_gate.py, and it fails in
+# BOTH directions: more findings than this number is a new defect, fewer is a stale
+# baseline that must be written down in the same change.
+0

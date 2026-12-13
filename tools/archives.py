@@ -102,7 +102,8 @@ def archive_list(v, ctx):
                 rows.append({"name": info.filename,
                              "size": human_size(info.file_size),
                              "compressed": human_size(info.compress_size),
-                             "modified": "%04d-%02d-%02d %02d:%02d" % info.date_time[:5]})
+                             "modified": f"{info.date_time[0]:04d}-{info.date_time[1]:02d}-{info.date_time[2]:02d} "
+                                f"{info.date_time[3]:02d}:{info.date_time[4]:02d}"})
     elif tarfile.is_tarfile(path):
         with tarfile.open(path) as tf:
             for member in tf.getmembers():
