@@ -8,9 +8,12 @@ externally-dependent tools are skipped.
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import signal
 import sqlite3
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -56,6 +59,18 @@ class Timeout(Exception):
 
 def _alarm(_signum, _frame):
     raise Timeout()
+
+
+def scratch_dir() -> Path:
+    """A throwaway working directory for the run.
+
+    A tool whose "Save as" field is blank falls back to ``Path.cwd()`` (see
+    ``tools/_util.out_path``), which is right for the app and wrong for a test
+    run: it is how a stray ``document.docx`` came to be tracked at the repo root.
+    The sweep therefore runs with its cwd here, so any such output lands in a
+    temp dir that is deleted afterwards instead of dirtying the tree.
+    """
+    return Path(tempfile.mkdtemp(prefix="all4one-sweep-"))
 
 
 def start_timer(seconds: int) -> None:
@@ -379,6 +394,17 @@ def values_for(tool: Tool) -> dict:
 
 def main() -> int:
     make_fixtures()
+    scratch = scratch_dir()
+    started_in = Path.cwd()
+    os.chdir(scratch)
+    try:
+        return _run()
+    finally:
+        os.chdir(started_in)
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _run() -> int:
     tools = [t for t in registry.all_tools()
              if t.category not in SKIP_CATEGORIES
              and t.id not in SKIP_TOOLS

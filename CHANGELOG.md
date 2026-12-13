@@ -4,6 +4,25 @@
 
 ### Changed
 
+- **The sweep can no longer write into the repository, and the stray
+  `document.docx` is gone.** A 36 KB `document.docx` sat tracked at the repo root and
+  showed as modified after a sweep. It was not a fixture: it is the default output name
+  of the `text-to-docx` tool, and `out_path("", name)` falls back to `Path.cwd()` — right
+  for the app, wrong for a test run. Nothing reads it (the only reference in the tree is
+  that default), it has no history of its own (it arrived in the bulk docs commit), and
+  the sweep's own docx output already goes to `tests/fixtures/out-text-to-docx.docx`, so
+  the decision is **accident**: the file is deleted. Today's sweep could not have
+  produced it — `text-to-docx`'s "Save as" is `required=True`, so an empty value never
+  reaches the tool body — which is why the tool is unchanged and the *harness* is
+  hardened instead: `tests/sweep.py` now runs every tool with a throwaway cwd
+  (`scratch_dir()`), so a tool added with an optional save and an unconditional default
+  name cannot dirty the tree either. `tests/test_sweep_clean_tree.py` (14 checks) runs a
+  real sweep and asserts `git status --porcelain` is unchanged around it, that the stray
+  file is neither tracked nor on disk, and that the scratch dir is a temp dir outside the
+  repo. Proven red three ways: `os.chdir(scratch)` removed plus a probe tool that writes
+  to `Path.cwd()` leaves `?? mutant.txt` behind; `document.docx` restored on disk fails
+  the on-disk check; and the scratch dir left uncleaned fails the cleanup check.
+
 - **The lint step is a gate, and the Python is clean.** `ruff check .` ran with
   `continue-on-error: true`, so 54 findings stood on `main` and every run was green:
   an unbound loop variable in `json_to_csv`'s flatten helper, five `raise` statements
