@@ -4,6 +4,29 @@
 
 ### Changed
 
+- **The sweep's working directory is now checked after every tool, and the second
+  test that wrote into the repo is fixed.** `test_sweep_clean_tree` proved the sweep
+  cannot dirty the *repository*; the throwaway directory it runs in was never inspected,
+  so a tool that writes an undeclared file — a cache, a log, a temp it forgets to remove
+  — passed unnoticed, and the same behaviour with the cwd set to the repo is exactly how
+  the tracked `document.docx` came to be. `tests/sweep.py` now lists the working
+  directory after each tool: a file there is a failure unless the tool declares a `SAVE`
+  field (the tool saying "this run produces a file, and here is where it goes"), and the
+  directory is emptied between tools either way, so a file found later can only have come
+  from the tool that just ran. The run reports `scratch: N tool(s) wrote undeclared
+  files` on every sweep; today it is 0 of 318. `tests/test_sweep_scratch_stays_clean.py`
+  (24 checks) drives the sweep's own loop with a probe tool that writes an undeclared
+  file — red — and the same probe with a declared save field — green — and proves five
+  mutations red: the failure removed, `declared_outputs()` hardwired true,
+  `scratch_entries()` returning nothing, the clear removed after a tool, and the hostile
+  matrix put back in the repo root. That last one is the finding: running the focused
+  suites one at a time showed `document.docx` reappearing at the repo root from
+  `tests/test_hostile_input.py`, not from the sweep. A hostile value for a "Save as"
+  field is the empty string, so `text-to-docx` fell back to `Path.cwd()` and wrote into
+  the checkout. The matrix now runs in its own throwaway directory and asserts it wrote
+  nothing into the repository. `README.md`'s card alt text said 407 tools against a
+  registry of 411, the one finding keeping `Validate` red on `main`; it says 411.
+
 - **The sweep can no longer write into the repository, and the stray
   `document.docx` is gone.** A 36 KB `document.docx` sat tracked at the repo root and
   showed as modified after a sweep. It was not a fixture: it is the default output name

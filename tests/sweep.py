@@ -73,6 +73,35 @@ def scratch_dir() -> Path:
     return Path(tempfile.mkdtemp(prefix="all4one-sweep-"))
 
 
+def declared_outputs(tool: Tool) -> bool:
+    """Does this tool declare a place to write its result?
+
+    A ``SAVE`` field is the tool saying "this run produces a file, and here is
+    where it goes". A tool with no such field may still write something — a
+    cache, a log, a temp — and nothing in the tree noticed until now, because
+    the sweep only looked at the working tree and the scratch dir is not in it.
+    """
+    return any(field.kind == SAVE for field in tool.fields)
+
+
+def scratch_entries(root: Path) -> list[str]:
+    """Every path left under the scratch directory, relative and sorted."""
+    return sorted(str(path.relative_to(root)) for path in root.rglob("*"))
+
+
+def clear_scratch(root: Path) -> None:
+    """Empty the scratch directory without removing it.
+
+    Cleared after every tool, so the next tool starts from nothing and a file
+    found later can only have come from the tool that just ran.
+    """
+    for path in sorted(root.rglob("*"), reverse=True):
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink(missing_ok=True)
+
+
 def start_timer(seconds: int) -> None:
     if HAS_ALARM:
         signal.alarm(seconds)
@@ -404,14 +433,19 @@ def main() -> int:
         shutil.rmtree(scratch, ignore_errors=True)
 
 
-def _run() -> int:
-    tools = [t for t in registry.all_tools()
-             if t.category not in SKIP_CATEGORIES
-             and t.id not in SKIP_TOOLS
-             and not t.destructive
-             and not deps.missing(t.needs)
-             and (not t.is_windows_only
-                  or (deps.IS_WINDOWS and t.id in SAFE_WINDOWS_TOOLS))]
+def _runnable() -> list[Tool]:
+    return [t for t in registry.all_tools()
+            if t.category not in SKIP_CATEGORIES
+            and t.id not in SKIP_TOOLS
+            and not t.destructive
+            and not deps.missing(t.needs)
+            and (not t.is_windows_only
+                 or (deps.IS_WINDOWS and t.id in SAFE_WINDOWS_TOOLS))]
+
+
+def _run(tools: list[Tool] | None = None) -> int:
+    tools = _runnable() if tools is None else tools
+    scratch = Path.cwd()
     print(f"running {len(tools)} tools\n")
     failures: list[tuple[str, str]] = []
     if HAS_ALARM:
@@ -419,7 +453,10 @@ def _run() -> int:
     else:
         print("note: per-tool timeouts are unavailable on this platform\n")
 
+    strays: list[str] = []
+    declared_writes: list[str] = []
     for tool in tools:
+        clear_scratch(scratch)
         start_timer(25)
         try:
             result = execute(tool, values_for(tool), sink=lambda line: None)
@@ -430,8 +467,25 @@ def _run() -> int:
             stop_timer()
         if not result.ok:
             failures.append((tool.id, result.error or "unknown"))
+        # A file in the working directory that the tool never declared is how
+        # the stray document.docx happened. Declared or not, it is cleared so
+        # the next tool starts empty; undeclared, it is also a failure.
+        left_behind = scratch_entries(scratch)
+        if left_behind:
+            if declared_outputs(tool):
+                declared_writes.append(f"{tool.id} ({len(left_behind)})")
+            else:
+                strays.append(f"{tool.id}: {', '.join(left_behind[:4])}")
+                failures.append((
+                    tool.id,
+                    "wrote into the sweep's working directory without declaring a "
+                    f"save field: {', '.join(left_behind[:4])}"))
+        clear_scratch(scratch)
 
     print(f"passed: {len(tools) - len(failures)} / {len(tools)}")
+    print(f"scratch: {len(strays)} tool(s) wrote undeclared files, "
+          f"{len(declared_writes)} wrote declared ones"
+          + (f" ({', '.join(declared_writes[:6])})" if declared_writes else ""))
     if failures:
         print(f"\nfailures ({len(failures)}):")
         for tool_id, error in failures:

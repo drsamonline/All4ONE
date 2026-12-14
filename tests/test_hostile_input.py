@@ -129,20 +129,40 @@ def run(tool, payload):
 # --------------------------------------------------------------------------
 # 1. The matrix: every text tool x every payload
 # --------------------------------------------------------------------------
+# A hostile value for a "Save as" field is the empty string, and a blank save
+# falls back to ``Path.cwd()`` (``tools._util.out_path``). Run the matrix in a
+# throwaway directory for the same reason the sweep does: the app may write to
+# the working directory, but a test run may not write into the repository.
+import os  # noqa: E402
+import shutil  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+started_in = Path.cwd()
+scratch = Path(tempfile.mkdtemp(prefix="all4one-hostile-"))
+
 crashes = []
 slow = []
 covered = 0
-for tool in text_tools():
-    covered += 1
-    for label, payload in PAYLOADS.items():
-        try:
-            run(tool, payload)
-        except ToolError:
-            pass                     # a refusal the UI can show is fine
-        except Timeout:
-            slow.append((tool.id, label))
-        except Exception as exc:     # noqa: BLE001 - the whole point
-            crashes.append((tool.id, label, type(exc).__name__, str(exc)[:120]))
+os.chdir(scratch)
+try:
+    for tool in text_tools():
+        covered += 1
+        for label, payload in PAYLOADS.items():
+            try:
+                run(tool, payload)
+            except ToolError:
+                pass                     # a refusal the UI can show is fine
+            except Timeout:
+                slow.append((tool.id, label))
+            except Exception as exc:     # noqa: BLE001 - the whole point
+                crashes.append((tool.id, label, type(exc).__name__, str(exc)[:120]))
+finally:
+    os.chdir(started_in)
+
+check("the hostile matrix wrote nothing into the repository",
+      not (REPO_ROOT / "document.docx").exists(),
+      str(sorted(p.name for p in REPO_ROOT.glob("document*"))))
+shutil.rmtree(scratch, ignore_errors=True)
 
 check(f"the matrix covered the text tools ({covered} tools x {len(PAYLOADS)} payloads)",
       covered >= 60, covered)
