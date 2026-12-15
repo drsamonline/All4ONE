@@ -49,6 +49,7 @@ jobs:
           python tests/test_lint_gate.py
           python tests/test_sweep_clean_tree.py
           python tests/test_sweep_scratch_stays_clean.py
+          python tests/test_declared_saves.py
 
       - name: Hostile input (no tool may answer a bad paste with a traceback)
         run: python tests/test_hostile_input.py

@@ -84,6 +84,40 @@ def declared_outputs(tool: Tool) -> bool:
     return any(field.kind == SAVE for field in tool.fields)
 
 
+def declared_save_paths(tool: Tool, values: dict) -> list[Path]:
+    """The exact paths this tool said it would write, from its ``SAVE`` fields.
+
+    ``declared_outputs`` answers "may this tool write?"; this answers "where?".
+    The difference matters: a tool that declares a save field and then returns
+    without writing — a blank name, a guard that returns early, a report that
+    only reaches the console — was a no-op the sweep called green, because
+    nothing ever looked at the declared path.
+    """
+    paths: list[Path] = []
+    for field in tool.fields:
+        if field.kind != SAVE:
+            continue
+        raw = str(values.get(field.key) or "").strip()
+        if raw:
+            paths.append(Path(raw))
+    return paths
+
+
+def unwritten_outputs(result, tool: Tool, values: dict) -> list[str]:
+    """Files the tool reported through ``ctx.output`` that are not on disk.
+
+    A tool that says "saved to …" must have saved it. This is the check that
+    cannot be satisfied by a stale file: every declared path is deleted before
+    the run (see ``_run``), so only this run can create it.
+    """
+    missing = []
+    for raw in result.outputs:
+        path = Path(raw)
+        if not path.exists() or path.stat().st_size == 0:
+            missing.append(path.name)
+    return missing
+
+
 def scratch_entries(root: Path) -> list[str]:
     """Every path left under the scratch directory, relative and sorted."""
     return sorted(str(path.relative_to(root)) for path in root.rglob("*"))
@@ -455,11 +489,17 @@ def _run(tools: list[Tool] | None = None) -> int:
 
     strays: list[str] = []
     declared_writes: list[str] = []
+    saved = 0
+    unsaved: list[str] = []
     for tool in tools:
         clear_scratch(scratch)
+        values = values_for(tool)
+        # A file left by an earlier run must not satisfy this run's check.
+        for path in declared_save_paths(tool, values):
+            path.unlink(missing_ok=True)
         start_timer(25)
         try:
-            result = execute(tool, values_for(tool), sink=lambda line: None)
+            result = execute(tool, values, sink=lambda line: None)
         except Timeout:
             failures.append((tool.id, "timed out after 25s"))
             continue
@@ -467,6 +507,19 @@ def _run(tools: list[Tool] | None = None) -> int:
             stop_timer()
         if not result.ok:
             failures.append((tool.id, result.error or "unknown"))
+        else:
+            # A declared save file the tool never wrote is the defect this
+            # check exists for; a declared file with nothing to save is not.
+            unwritten = unwritten_outputs(result, tool, values)
+            declared = declared_save_paths(tool, values)
+            if unwritten:
+                failures.append((
+                    tool.id,
+                    "reported a file it did not write: " + ", ".join(unwritten[:4])))
+            elif declared and result.outputs:
+                saved += 1
+            elif declared:
+                unsaved.append(tool.id)
         # A file in the working directory that the tool never declared is how
         # the stray document.docx happened. Declared or not, it is cleared so
         # the next tool starts empty; undeclared, it is also a failure.
@@ -486,6 +539,9 @@ def _run(tools: list[Tool] | None = None) -> int:
     print(f"scratch: {len(strays)} tool(s) wrote undeclared files, "
           f"{len(declared_writes)} wrote declared ones"
           + (f" ({', '.join(declared_writes[:6])})" if declared_writes else ""))
+    print(f"saves: {saved} tool(s) reported a file and wrote it, "
+          f"{len(unsaved)} declared a save field and had nothing to save"
+          + (f" ({', '.join(unsaved[:6])})" if unsaved else ""))
     if failures:
         print(f"\nfailures ({len(failures)}):")
         for tool_id, error in failures:
