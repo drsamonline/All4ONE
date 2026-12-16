@@ -40,6 +40,8 @@ import sweep  # noqa: E402
 
 from core.tool import SAVE, Field, Tool  # noqa: E402
 
+sweep.make_fixtures()   # the fixtures are generated and gitignored; do not rely on the sweep having run first
+
 ok = 0
 fail = 0
 
@@ -86,6 +88,22 @@ def probe(writes: bool) -> Tool:
                 run=body, fields=(Field("output", "Save as", SAVE),))
 
 
+def silent_probe() -> Tool:
+    """A tool that declares a save field, writes nothing and does not claim it.
+
+    This is the quieter half of the defect: no `ctx.output`, so the "reported a
+    file it did not write" check never fires, and before 2026-12-16 the sweep
+    counted it as "nothing to save" and stayed green. It is a failure now.
+    """
+
+    def body(payload, ctx):
+        return "nothing written"
+
+    return Tool(id="silent-saver", name="Silent saver", category="Data",
+                summary="declares a save field and writes nothing",
+                run=body, fields=(Field("output", "Save as", SAVE),))
+
+
 def tool_by_id(tool_id: str) -> Tool:
     from core import registry
     for tool in registry.all_tools():
@@ -104,8 +122,11 @@ def save_report(tool_id: str) -> tuple[bool, str]:
     result = sweep.execute(tool, values, sink=lambda line: None)
     if not result.ok or not paths:
         return False, f"run ok={result.ok} declared={len(paths)}"
-    body = paths[0].read_text(encoding="utf-8") if paths[0].exists() else ""
-    return bool(body.strip()), (body[:60].replace("\n", " ") or "empty file")
+    # read_bytes, not read_text: a filled PDF is a binary file and its first
+    # bytes are not UTF-8. "did it write something" is the question here.
+    body = paths[0].read_bytes() if paths[0].exists() else b""
+    preview = body[:60].decode("utf-8", "replace").replace("\n", " ")
+    return bool(body.strip()), (preview or "empty file")
 
 
 # ---------------------------------------------------------------------------
@@ -161,6 +182,35 @@ check("a tool with no SAVE field declares nothing",
                                      fields=()), {}) == [])
 
 # ---------------------------------------------------------------------------
+print("\na declared save field that writes nothing is red, even when it says nothing")
+# ---------------------------------------------------------------------------
+code, out = run_in_scratch([silent_probe()])
+check("the silent probe fails the sweep", code == 1, out.strip()[-200:])
+check("and the failure names the defect",
+      "declared a save field and wrote nothing" in out, out.strip()[-300:])
+
+# ---------------------------------------------------------------------------
+print("\nthe ten tools whose fixture had nothing to save now produce their file")
+# ---------------------------------------------------------------------------
+for tool_id in ("find-duplicates", "extract-urls", "regex-extract", "dates-in-text",
+                "markdown-table-to-csv", "csv-compare", "pdf-form-fields",
+                "docx-find-replace", "todo-scan", "secrets-scan"):
+    written, detail = save_report(tool_id)
+    check(f"{tool_id} saves its report", written, detail)
+
+# ---------------------------------------------------------------------------
+print("\nthe fixture hands prose tools a text, not a file that wins over it")
+# ---------------------------------------------------------------------------
+check("extract-urls gets a text with a link in it",
+      "https://" in sweep.TEXT_INPUT_TOOLS["extract-urls"])
+urls_tool = tool_by_id("extract-urls")
+urls_values = sweep.values_for(urls_tool)
+check("and no file beside it, so the text is what the tool reads",
+      urls_values.get("file", "") == "", str(urls_values.get("file")))
+check("markdown-table-to-csv gets a table with a divider row",
+      "|---" in sweep.TEXT_INPUT_TOOLS["markdown-table-to-csv"])
+
+# ---------------------------------------------------------------------------
 print("\nthe full sweep reports both halves, and stays green")
 # ---------------------------------------------------------------------------
 scratch = sweep.scratch_dir()
@@ -178,13 +228,10 @@ text = out.getvalue()
 check("every runnable tool still passes", code == 0, text.strip()[-300:])
 check("the sweep counts the saves it honoured",
       "tool(s) reported a file and wrote it" in text, text.strip()[-300:])
-check("and the tools with nothing to save are counted, not failed",
-      "declared a save field and had nothing to save" in text, text.strip()[-300:])
-check("none of the six repaired tools is among them",
-      not any(name in text.split("had nothing to save")[-1]
-              for name in ("word-count", "text-statistics", "word-frequency",
-                           "keyword-density", "longest-lines", "extract-numbers")),
-      text.strip()[-400:])
+check("and a declared save that wrote nothing is now a failure, so there are none",
+      "0 declared a save field and wrote nothing" in text, text.strip()[-300:])
+check("every declared save produced a file",
+      "119 tool(s) reported a file and wrote it" in text, text.strip()[-300:])
 
 # ---------------------------------------------------------------------------
 print(f"\n{ok} passed, {fail} failed")

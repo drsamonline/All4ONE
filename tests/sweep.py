@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from core import deps, registry  # noqa: E402
 from core.runner import execute  # noqa: E402
-from core.tool import DIR, FILE, FILES, SAVE, Tool  # noqa: E402
+from core.tool import BOOL, DIR, FILE, FILES, SAVE, Tool  # noqa: E402
 
 FIX = Path(__file__).resolve().parent / "fixtures"
 SKIP_CATEGORIES = {"Network"}
@@ -48,6 +48,30 @@ SKIP_TOOLS = {
     "http-headers", "http-download", "url-status-check", "tls-certificate",
     "netstat-connections", "local-interfaces", "wake-on-lan", "media-info",
 }
+
+
+# Tools whose input is PROSE, not a file. `_text()` prefers the file field, so a
+# file fixture silently wins over the text one and the tool is handed a sample
+# with nothing it looks for — no URL, no address, no date, no table. That is a
+# gap in the fixture, not a defect in the tool, and until 2026-12-16 the sweep
+# counted it and forgave it. These tools now get the text and no file.
+TEXT_INPUT_TOOLS = {
+    "extract-urls": (
+        "Release notes. Download from https://example.com/download and read "
+        "http://docs.example.org/start before you upgrade.\n"),
+    "regex-extract": (
+        "Contact test@example.com or ops@example.org for access; "
+        "the archive is at archive@example.net.\n"),
+    "dates-in-text": (
+        "Signed on 3 April 2025, renewed 2025-11-02; the draft was dated "
+        "17 June 2024 and filed 31/12/2024.\n"),
+    "markdown-table-to-csv": (
+        "| name | amount |\n|---|---|\n| Aarav | 1200 |\n| Diya | 800 |\n"),
+}
+
+# A flag that has to be ON before the tool will write anything at all: a
+# preview is a preview, and the sweep is asking whether the save works.
+TRUE_FLAGS = {"docx-find-replace": {"apply"}}
 
 
 HAS_ALARM = hasattr(signal, "SIGALRM")   # Windows has no SIGALRM
@@ -146,7 +170,45 @@ def stop_timer() -> None:
         signal.alarm(0)
 
 
+def _form_pdf(target: Path) -> None:
+    """Write a one-page PDF with one text form field called ``name``.
+
+    ``PdfWriter`` can fill a field but has no public way to create one, and a
+    fixture that depends on a private method is a fixture that breaks on the
+    next pypdf release. The object table below is small enough to write by hand:
+    a catalog with an ``/AcroForm``, one page, and one widget annotation.
+    """
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] "
+        "/DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 4 0 R >> >> >> >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [5 0 R] "
+        "/Resources << /Font << /Helv 4 0 R >> >> >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [50 50 150 70] "
+        "/P 3 0 R /DA (/Helv 0 Tf 0 g) /V () >>",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n{body}\nendobj\n".encode("latin-1")
+    xref_at = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n".encode()
+    out += b"0000000000 65535 f \n"
+    for offset in offsets:
+        out += f"{offset:010d} 00000 n \n".encode()
+    out += (f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+            f"startxref\n{xref_at}\n%%EOF\n").encode()
+    target.write_bytes(bytes(out))
+
+
 def make_fixtures() -> None:
+    # Built from scratch every run. A fixture file left over from an earlier run
+    # is a file a mutation can hide behind: delete the code that creates it and
+    # the check still passes, because yesterday's copy is still on disk.
+    if FIX.exists():
+        shutil.rmtree(FIX)
     FIX.mkdir(parents=True, exist_ok=True)
     (FIX / "folder").mkdir(exist_ok=True)
     (FIX / "folder" / "sub").mkdir(exist_ok=True)
@@ -262,10 +324,37 @@ def make_fixtures() -> None:
     except ImportError:
         pass
 
+    # A pair of identical files over the 1 KB floor: the duplicate finder
+    # ignores anything smaller, so the folder it was pointed at had nothing to
+    # report and its CSV was never written.
+    twin_body = ("duplicate payload\n" * 128).encode("utf-8")
+    (FIX / "folder" / "dup-a.bin").write_bytes(twin_body)
+    (FIX / "folder" / "dup-b.bin").write_bytes(twin_body)
+
+    # Something for the two scanners to find: a TODO comment and a secret that
+    # is shaped like a real one (and is not).
+    (FIX / "folder" / "todo_sample.py").write_text(
+        "# TODO: tidy this up\n# FIXME: the retry loop never stops\n"
+        "VALUE = 1\n", encoding="utf-8")
+    (FIX / "folder" / "settings_sample.py").write_text(
+        'API_KEY = "abcd1234abcd1234abcd1234"\nDEBUG = True\n', encoding="utf-8")
+
+    # A PDF that actually has a fillable field, assembled by hand so the
+    # fixture does not depend on a writer library that can create one.
+    _form_pdf(FIX / "sample-form.pdf")
+
 
 def file_fixture(field, tool: Tool) -> str:
     text = (field.filters or "").lower()
     category = tool.category
+    if tool.id in TEXT_INPUT_TOOLS and field.key == "file":
+        return ""
+    if tool.id == "csv-compare":
+        # Both fields carry a "CSV (*.csv)" filter, so the generic csv branch
+        # handed the tool the same file twice and it answered "identical".
+        return str(FIX / "other.csv") if field.key == "second" else str(FIX / "sample.csv")
+    if tool.id == "pdf-form-fields":
+        return str(FIX / "sample-form.pdf")
     if tool.id == "tar-extract":
         return str(FIX / "sample.tar.gz")
     if tool.id == "join-files":
@@ -321,6 +410,14 @@ def file_fixture(field, tool: Tool) -> str:
 
 def text_fixture(key: str, tool: Tool) -> str:
     key = key.lower()
+    if tool.id in TEXT_INPUT_TOOLS and key == "text":
+        return TEXT_INPUT_TOOLS[tool.id]
+    if tool.id == "regex-extract" and key == "pattern":
+        return r"[\w.+-]+@[\w-]+\.[\w.]+"
+    if tool.id == "docx-find-replace" and key in ("find", "replace"):
+        return {"find": "Hello", "replace": "Namaste"}[key]
+    if tool.id == "pdf-form-fields" and key == "values":
+        return "name=Ada"
     if tool.id == "base64-decode":
         return "aGVsbG8gd29ybGQ="
     if tool.id in ("hash-identify",):
@@ -433,10 +530,15 @@ def values_for(tool: Tool) -> dict:
                     suffix = candidate
                     break
             values[field.key] = str(FIX / f"out-{tool.id}{suffix}")
+        elif field.kind == BOOL:
+            if field.key in TRUE_FLAGS.get(tool.id, ()):
+                values[field.key] = True
         elif field.kind == "text":
             values[field.key] = text_fixture(field.key, tool)
         elif field.kind == "multiline":
-            if tool.id in ("json-extract", "json-format", "json-validate"):
+            if tool.id in TEXT_INPUT_TOOLS and field.key == "text":
+                values[field.key] = TEXT_INPUT_TOOLS[tool.id]
+            elif tool.id in ("json-extract", "json-format", "json-validate"):
                 values[field.key] = '[{"name": "A", "id": 1}]'
             elif tool.id in ("json-schema-lite",):
                 values[field.key] = '{"type": "array", "items": {"type": "object"}}'
@@ -519,7 +621,15 @@ def _run(tools: list[Tool] | None = None) -> int:
             elif declared and result.outputs:
                 saved += 1
             elif declared:
+                # Declaring a save field and writing nothing used to be counted
+                # and forgiven. It is not a grey area any more: either the
+                # fixture had nothing to save (fix the fixture) or the save path
+                # is dropped (fix the tool). Both are failures.
                 unsaved.append(tool.id)
+                failures.append((
+                    tool.id,
+                    "declared a save field and wrote nothing — the save path is "
+                    "dropped, or the fixture gave it nothing to save"))
         # A file in the working directory that the tool never declared is how
         # the stray document.docx happened. Declared or not, it is cleared so
         # the next tool starts empty; undeclared, it is also a failure.
@@ -540,7 +650,7 @@ def _run(tools: list[Tool] | None = None) -> int:
           f"{len(declared_writes)} wrote declared ones"
           + (f" ({', '.join(declared_writes[:6])})" if declared_writes else ""))
     print(f"saves: {saved} tool(s) reported a file and wrote it, "
-          f"{len(unsaved)} declared a save field and had nothing to save"
+          f"{len(unsaved)} declared a save field and wrote nothing"
           + (f" ({', '.join(unsaved[:6])})" if unsaved else ""))
     if failures:
         print(f"\nfailures ({len(failures)}):")
