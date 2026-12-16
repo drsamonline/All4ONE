@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Added
+
+- **`page-save` no longer needs monolith.** It used to refuse outright on a machine without
+  the Rust binary, which is the one thing this app promises never to do. `tools/single_file.py`
+  inlines a page in Python — `<link rel=stylesheet>`, `<script src>`, `<img>`, `<source>`,
+  `<audio>`, `<video poster>`, `srcset` candidates, `style` attributes, `url()` in CSS and one
+  level of `@import` — and `page-save` falls back to it, saying in the report which engine did
+  the work. monolith is still used when it is on PATH.
+- **A local page can only inline files in its own directory tree.** `../../etc/passwd` in an
+  `img src` is refused and reported, not read into the saved file.
+
+Three refusals the inliner makes, each tested: a resource it cannot resolve is **left as a
+reference and counted** (a saved page that silently lost its images looks saved); a `</script>`
+inside inlined code is **escaped** (an unescaped one closes the element early and the rest of the
+script renders as page text); an asset over the cap is **left as a reference with the reason**
+(a 40 MB video base64'd into an HTML file is a failed download that succeeded).
+
+20 new tests. One real defect was found by them: `@import url(more.css);` — the unquoted form
+every minifier emits — was turned into a data URI of a stylesheet instead of being inlined,
+because the pattern required quotes.
+
 ### Changed
 
 - **The sweep's working directory is now checked after every tool, and the second
