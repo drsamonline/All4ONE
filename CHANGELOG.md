@@ -25,6 +25,31 @@ because the pattern required quotes.
 
 ### Changed
 
+- **A declared save that writes nothing is now a failure, and the ten fixtures that
+  hid it now have something to save.** The sweep already read the declared path and
+  failed a tool that reported a file it never wrote; a tool that declared a save field,
+  wrote nothing and said nothing was counted as "nothing to save" and forgiven. Measured
+  on 2026-12-16, that was 10 of the 119 tools with a `SAVE` field — and in every case
+  the fixture was the reason, not the tool: `extract-urls`, `regex-extract`,
+  `dates-in-text` and `markdown-table-to-csv` were handed `sample.txt` (a file beats the
+  text field in `_text()`), so there was no link, no address, no date and no table to
+  find; `csv-compare` was handed `sample.csv` twice, because both of its fields carry a
+  `CSV (*.csv)` filter and the generic csv branch ran first, so it answered "the two
+  files are identical"; `find-duplicates` ignored the folder it was given because every
+  file in it was under the 1 KB floor; `pdf-form-fields` had a PDF with no form fields;
+  `docx-find-replace` was left in preview mode, which writes nothing by design; and the
+  two scanners had nothing to scan. `tests/sweep.py` now gives each prose tool its own
+  text (`TEXT_INPUT_TOOLS`), the two CSVs to `csv-compare`, a pair of identical 2 KB
+  files, a TODO comment and a secret-shaped assignment to the folder, a Word document
+  whose find text is actually in it, and a one-page PDF with a real `/AcroForm` text
+  field assembled by hand so the fixture does not lean on a private `pypdf` method.
+  `make_fixtures()` also rebuilds the fixture directory from scratch, because a fixture
+  left over from yesterday is a fixture a mutation can hide behind. The run now reads
+  `saves: 119 tool(s) reported a file and wrote it, 0 declared a save field and wrote
+  nothing`. `tests/test_declared_saves.py` grows to 34 checks and proves six mutations
+  red: the enforcement removed, each of the four fixture routes removed, and the
+  duplicate pair removed.
+
 - **The sweep's working directory is now checked after every tool, and the second
   test that wrote into the repo is fixed.** `test_sweep_clean_tree` proved the sweep
   cannot dirty the *repository*; the throwaway directory it runs in was never inspected,

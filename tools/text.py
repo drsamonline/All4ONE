@@ -75,8 +75,8 @@ def word_count(v, ctx):
         "reading_time_minutes": round(len(words) / 220, 1),
         "speaking_time_minutes": round(len(words) / 130, 1),
     }
-    ctx.log(report_table([{"measure": k.replace("_", " "), "value": val}
-                          for k, val in result.items()]))
+    _emit(v, ctx, report_table([{"measure": k.replace("_", " "), "value": val}
+                                for k, val in result.items()]), "word-count.txt")
     return result
 
 
@@ -100,11 +100,14 @@ def text_statistics(v, ctx):
     grade = 0.39 * wps + 11.8 * spw - 15.59
     verdict = ("Very easy" if ease >= 80 else "Easy" if ease >= 60 else
                "Plain" if ease >= 50 else "Fairly hard" if ease >= 30 else "Difficult")
-    return {"flesch_reading_ease": round(ease, 1), "reading_level": verdict,
-            "flesch_kincaid_grade": round(grade, 1),
-            "words_per_sentence": round(wps, 1),
-            "syllables_per_word": round(spw, 2),
-            "average_word_length": round(sum(len(w) for w in words) / len(words), 1)}
+    result = {"flesch_reading_ease": round(ease, 1), "reading_level": verdict,
+              "flesch_kincaid_grade": round(grade, 1),
+              "words_per_sentence": round(wps, 1),
+              "syllables_per_word": round(spw, 2),
+              "average_word_length": round(sum(len(w) for w in words) / len(words), 1)}
+    _emit(v, ctx, report_table([{"measure": k.replace("_", " "), "value": val}
+                                for k, val in result.items()]), "readability.txt")
+    return result
 
 
 @tool(id="word-frequency", name="Word Frequency", category="Text",
@@ -127,7 +130,7 @@ def word_frequency(v, ctx):
     total = len(words) or 1
     rows = [{"word": word, "count": count, "share": f"{count / total * 100:.1f}%"}
             for word, count in Counter(words).most_common(v["limit"])]
-    ctx.log(report_table(rows))
+    _emit(v, ctx, report_table(rows), "word-frequency.txt")
     return f"{len(words)} words counted, {len(set(words))} distinct"
 
 
@@ -145,7 +148,7 @@ def keyword_density(v, ctx):
     total = sum(grams.values()) or 1
     rows = [{"phrase": phrase, "count": count, "density": f"{count / total * 100:.2f}%"}
             for phrase, count in grams.most_common(25)]
-    ctx.log(report_table(rows))
+    _emit(v, ctx, report_table(rows), "keyword-density.txt")
     return f"{len(grams)} distinct {n}-word phrases"
 
 
@@ -645,10 +648,13 @@ def extract_numbers(v, ctx):
             values.append(float(item.replace(",", "")))
         except ValueError:
             continue
-    ctx.log(", ".join(f"{n:g}" for n in values[:300]))
+    listing = ", ".join(f"{n:g}" for n in values[:300])
     if v["sum"] and values:
-        ctx.log(f"count={len(values)}  sum={sum(values):g}  "
-                f"min={min(values):g}  max={max(values):g}  mean={sum(values)/len(values):g}")
+        listing += (f"\ncount={len(values)}  sum={sum(values):g}  "
+                    f"min={min(values):g}  max={max(values):g}  mean={sum(values)/len(values):g}")
+    ctx.log(listing)
+    if values:
+        _emit(v, ctx, listing, "numbers.txt")
     return f"{len(values)} number(s)"
 
 
@@ -789,8 +795,11 @@ def longest_lines(v, ctx):
     text = _text(v)
     lines = [(len(line), index + 1, line) for index, line in enumerate(text.splitlines())]
     lines.sort(reverse=True)
-    for length, number, line in lines[:v["limit"]]:
-        ctx.log(f"{length:>5}  line {number}: {line[:120]}")
+    listing = "\n".join(f"{length:>5}  line {number}: {line[:120]}"
+                        for length, number, line in lines[:v["limit"]])
+    ctx.log(listing)
+    if listing:
+        _emit(v, ctx, listing, "longest-lines.txt")
     return f"{len(lines)} line(s)"
 
 
