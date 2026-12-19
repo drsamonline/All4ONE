@@ -20,8 +20,42 @@ from pathlib import Path
 from core.tool import F, ToolError, tool
 
 from ._util import human_size, out_path, report_table, run_command, which
+from .single_file import inline_html, resolve_refs
 
 HTML_FILTER = "HTML page (*.html *.htm)"
+
+
+def _inline_local(source: Path, max_bytes: int = 8 * 1024 * 1024) -> tuple[str, dict]:
+    """Inline a local page's own assets, confined to its directory tree.
+
+    Confined on purpose: a page that names `../../.ssh/id_rsa` must not put it in the
+    saved file. The rule is the directory the page sits in, and nothing above it.
+    """
+    root = source.parent.resolve()
+    html = source.read_text(encoding="utf-8", errors="replace")
+    base = root.as_uri() + "/"
+    resources: dict[str, tuple[bytes, str | None]] = {}
+    skipped: list[str] = []
+    for ref in resolve_refs(html, base):
+        if not ref.startswith("file:"):
+            skipped.append(ref)
+            continue
+        try:
+            candidate = Path(ref[5:]).resolve()
+        except (OSError, ValueError):
+            skipped.append(ref)
+            continue
+        if root not in candidate.parents and candidate.parent != root:
+            skipped.append(ref)
+            continue
+        try:
+            if candidate.stat().st_size > max_bytes:
+                skipped.append(ref)
+                continue
+            resources[ref] = (candidate.read_bytes(), None)
+        except OSError:
+            skipped.append(ref)
+    return inline_html(html, resources, base_url=base)
 
 
 def _monolith() -> str:
@@ -71,8 +105,14 @@ def page_save(v, ctx):
     if not source:
         raise ToolError("Give a URL or pick a local HTML file")
 
-    exe = _monolith()
     target = out_path(v.get("out"), _default_name(source))
+
+    # No monolith: inline in Python. The app promises to work on a machine with nothing
+    # installed, and until 2026-12-16 this tool refused outright without a Rust binary.
+    try:
+        exe = _monolith()
+    except ToolError:
+        return _page_save_without_monolith(source, target, ctx)
 
     # --isolate keeps the page's own CSP from breaking the inlined copy; without it a
     # strict CSP in the source page can leave the saved file with images that never load.
@@ -98,3 +138,34 @@ def page_save(v, ctx):
         ["field", "value"]))
     return {"saved": str(target), "bytes": size, "size": human_size(size),
             "source": source, "offline": True}
+
+
+def _page_save_without_monolith(source: str, target: Path, ctx) -> dict:
+    """The fallback path: inline in Python, and say which engine did the work."""
+    from .single_file import fetch_page
+
+    if _is_url(source):
+        html, resources = fetch_page(source)
+        out, report = inline_html(html, resources, base_url=source)
+    else:
+        local = Path(source)
+        if not local.exists():
+            raise ToolError(f"File not found: {source}")
+        out, report = _inline_local(local)
+
+    target.write_text(out, encoding="utf-8")
+    size = target.stat().st_size
+    ctx.output(str(target))
+    ctx.log(report_table(
+        [{"field": "Saved", "value": str(target)},
+         {"field": "Size", "value": human_size(size)},
+         {"field": "Source", "value": source},
+         {"field": "Engine", "value": "built-in inliner (monolith not on PATH)"},
+         {"field": "Assets", "value": f"{len(report.inlined)} inlined, {len(report.left)} left"}],
+        ["field", "value"]))
+    if report.left:
+        ctx.log("Left as references: " + ", ".join(item["ref"] for item in report.left[:5]) +
+                (" …" if len(report.left) > 5 else ""))
+    return {"saved": str(target), "bytes": size, "size": human_size(size), "source": source,
+            "offline": not report.left, "engine": "built-in", "inlined": len(report.inlined),
+            "left": len(report.left)}

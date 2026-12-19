@@ -2,7 +2,70 @@
 
 ## Unreleased
 
+### Added
+
+- **`page-save` no longer needs monolith.** It used to refuse outright on a machine without
+  the Rust binary, which is the one thing this app promises never to do. `tools/single_file.py`
+  inlines a page in Python — `<link rel=stylesheet>`, `<script src>`, `<img>`, `<source>`,
+  `<audio>`, `<video poster>`, `srcset` candidates, `style` attributes, `url()` in CSS and one
+  level of `@import` — and `page-save` falls back to it, saying in the report which engine did
+  the work. monolith is still used when it is on PATH.
+- **A local page can only inline files in its own directory tree.** `../../etc/passwd` in an
+  `img src` is refused and reported, not read into the saved file.
+
+Three refusals the inliner makes, each tested: a resource it cannot resolve is **left as a
+reference and counted** (a saved page that silently lost its images looks saved); a `</script>`
+inside inlined code is **escaped** (an unescaped one closes the element early and the rest of the
+script renders as page text); an asset over the cap is **left as a reference with the reason**
+(a 40 MB video base64'd into an HTML file is a failed download that succeeded).
+
+20 new tests. One real defect was found by them: `@import url(more.css);` — the unquoted form
+every minifier emits — was turned into a data URI of a stylesheet instead of being inlined,
+because the pattern required quotes.
+
 ### Changed
+
+- **The sweep's working directory is now checked after every tool, and the second
+  test that wrote into the repo is fixed.** `test_sweep_clean_tree` proved the sweep
+  cannot dirty the *repository*; the throwaway directory it runs in was never inspected,
+  so a tool that writes an undeclared file — a cache, a log, a temp it forgets to remove
+  — passed unnoticed, and the same behaviour with the cwd set to the repo is exactly how
+  the tracked `document.docx` came to be. `tests/sweep.py` now lists the working
+  directory after each tool: a file there is a failure unless the tool declares a `SAVE`
+  field (the tool saying "this run produces a file, and here is where it goes"), and the
+  directory is emptied between tools either way, so a file found later can only have come
+  from the tool that just ran. The run reports `scratch: N tool(s) wrote undeclared
+  files` on every sweep; today it is 0 of 318. `tests/test_sweep_scratch_stays_clean.py`
+  (24 checks) drives the sweep's own loop with a probe tool that writes an undeclared
+  file — red — and the same probe with a declared save field — green — and proves five
+  mutations red: the failure removed, `declared_outputs()` hardwired true,
+  `scratch_entries()` returning nothing, the clear removed after a tool, and the hostile
+  matrix put back in the repo root. That last one is the finding: running the focused
+  suites one at a time showed `document.docx` reappearing at the repo root from
+  `tests/test_hostile_input.py`, not from the sweep. A hostile value for a "Save as"
+  field is the empty string, so `text-to-docx` fell back to `Path.cwd()` and wrote into
+  the checkout. The matrix now runs in its own throwaway directory and asserts it wrote
+  nothing into the repository. `README.md`'s card alt text said 407 tools against a
+  registry of 411, the one finding keeping `Validate` red on `main`; it says 411.
+
+- **The sweep can no longer write into the repository, and the stray
+  `document.docx` is gone.** A 36 KB `document.docx` sat tracked at the repo root and
+  showed as modified after a sweep. It was not a fixture: it is the default output name
+  of the `text-to-docx` tool, and `out_path("", name)` falls back to `Path.cwd()` — right
+  for the app, wrong for a test run. Nothing reads it (the only reference in the tree is
+  that default), it has no history of its own (it arrived in the bulk docs commit), and
+  the sweep's own docx output already goes to `tests/fixtures/out-text-to-docx.docx`, so
+  the decision is **accident**: the file is deleted. Today's sweep could not have
+  produced it — `text-to-docx`'s "Save as" is `required=True`, so an empty value never
+  reaches the tool body — which is why the tool is unchanged and the *harness* is
+  hardened instead: `tests/sweep.py` now runs every tool with a throwaway cwd
+  (`scratch_dir()`), so a tool added with an optional save and an unconditional default
+  name cannot dirty the tree either. `tests/test_sweep_clean_tree.py` (14 checks) runs a
+  real sweep and asserts `git status --porcelain` is unchanged around it, that the stray
+  file is neither tracked nor on disk, and that the scratch dir is a temp dir outside the
+  repo. Proven red three ways: `os.chdir(scratch)` removed plus a probe tool that writes
+  to `Path.cwd()` leaves `?? mutant.txt` behind; `document.docx` restored on disk fails
+  the on-disk check; and the scratch dir left uncleaned fails the cleanup check.
 
 - **The lint step is a gate, and the Python is clean.** `ruff check .` ran with
   `continue-on-error: true`, so 54 findings stood on `main` and every run was green:
