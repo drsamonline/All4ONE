@@ -27,6 +27,7 @@ green, and each of the six repaired tools must put its report in the file.
 import contextlib
 import io
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -230,8 +231,21 @@ check("the sweep counts the saves it honoured",
       "tool(s) reported a file and wrote it" in text, text.strip()[-300:])
 check("and a declared save that wrote nothing is now a failure, so there are none",
       "0 declared a save field and wrote nothing" in text, text.strip()[-300:])
+# The count is the POPULATION, not a snapshot. It was written as the literal
+# "119 tool(s)", which was true on the machine it was written on and false on CI,
+# where two tools are not runnable: the sweep ran 316 there and 318 here, so the
+# same green run reported 118 and this assertion went red on a correct tree
+# (All4ONE run 50420008051, 2026-12-19). A number that depends on which optional
+# binaries the machine happens to have is not a contract; the contract is that
+# every tool that DECLARES a save field and runs must produce its file, which is
+# what `declared_outputs` identifies and what `unsaved` counts.
+declaring = [t for t in sweep._runnable() if sweep.declared_outputs(t)]
+honoured = re.search(r"saves: (\d+) tool\(s\) reported a file and wrote it", text)
 check("every declared save produced a file",
-      "119 tool(s) reported a file and wrote it" in text, text.strip()[-300:])
+      honoured is not None and int(honoured.group(1)) == len(declaring),
+      f"{len(declaring)} tool(s) declare a save on this machine, "
+      f"the sweep honoured {honoured.group(1) if honoured else 'none'}"
+      f" — {text.strip()[-300:]}")
 
 # ---------------------------------------------------------------------------
 print(f"\n{ok} passed, {fail} failed")
