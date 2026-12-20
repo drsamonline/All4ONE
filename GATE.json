@@ -1,0 +1,4 @@
+{
+  "$comment": "How this repository's suite is run. Each tests/test_*.py is a standalone script, one per tool, and several exit the interpreter when they finish, so pytest collects nothing. tests/run_all.py runs them one process each and prints one count.",
+  "runner": "python3 tests/run_all.py"
+}

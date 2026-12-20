@@ -1,0 +1,61 @@
+{
+  "$comment": "Every binary asset needs an entry. See drsamonline/gate-kit's assets gate.",
+  "assets": [
+    {
+      "path": "assets/all4one.ico",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge or card this app ships"
+    },
+    {
+      "path": "assets/all4one.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge or card this app ships"
+    },
+    {
+      "path": "assets/readme/card.svg",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge or card this app ships"
+    },
+    {
+      "path": "docs/screenshots/category.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge or card this app ships"
+    },
+    {
+      "path": "docs/screenshots/dependencies.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge or card this app ships"
+    },
+    {
+      "path": "docs/screenshots/home-dark.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge or card this app ships"
+    },
+    {
+      "path": "docs/screenshots/home-light.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge or card this app ships"
+    },
+    {
+      "path": "docs/screenshots/tool-page.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge or card this app ships"
+    }
+  ]
+}

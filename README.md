@@ -231,6 +231,16 @@ drifts from the code — so the numbers in these pages are the numbers in the ap
 | More apps | [drsamonline.github.io](https://drsamonline.github.io/) |
 | Email | [sohilmomin2000@gmail.com](mailto:sohilmomin2000@gmail.com) |
 
+## Tests
+
+```
+python3 tests/run_all.py
+269 passed, 0 failed
+```
+
+One file (`tests/test_page_save.py`) runs and prints no count of its own; the runner says so
+rather than inventing one.
+
 ## Licence
 
 Released under the **PolyForm Noncommercial License 1.0.0** — free for personal and
