@@ -235,7 +235,7 @@ drifts from the code — so the numbers in these pages are the numbers in the ap
 
 ```
 python3 tests/run_all.py
-269 passed, 0 failed
+263 passed, 0 failed
 ```
 
 One file (`tests/test_page_save.py`) runs and prints no count of its own; the runner says so
