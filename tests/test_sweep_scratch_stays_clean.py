@@ -81,8 +81,14 @@ def probe(writes: str = "mutant.txt", save: bool = False) -> Tool:
     """A tool that writes one file into the current directory."""
 
     def body(payload, ctx):
-        Path(payload.get("output") or writes).write_text("written\n", encoding="utf-8")
-        return f"wrote {payload.get('output') or writes}"
+        target = Path(payload.get("output") or writes)
+        target.write_text("written\n", encoding="utf-8")
+        if payload.get("output"):
+            # A declared save that is written is also reported. Since 2026-12-16
+            # a declared save that writes nothing is a failure, so a probe that
+            # stayed silent would be testing the wrong thing.
+            ctx.output(str(target))
+        return f"wrote {target}"
 
     fields = (Field("output", "Save as", SAVE, default=writes),) if save else ()
     return Tool(id="probe-writer", name="Probe writer", category="Data",
