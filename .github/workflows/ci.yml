@@ -111,8 +111,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The same libraries the audit job above installs. The hostile-input matrix runs every text tool,
+      # and one of them is text_to_docx, which needs python-docx — without it the file dies before its
+      # summary and the runner reports "test_hostile_input.py failed and printed no count".
       - name: Install the suite's dependencies
-        run: python3 -m pip install --quiet pytest
+        run: python3 -m pip install --quiet pytest pillow pypdf openpyxl python-docx cryptography psutil
       - name: The five checks, pinned to gate-kit's canonical commit
         run: |
           git clone --quiet https://github.com/drsamonline/gate-kit /tmp/gate-kit
