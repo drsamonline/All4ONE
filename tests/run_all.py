@@ -42,7 +42,12 @@ def main() -> int:
             # a file that passes and prints nothing is not a failure: the count is unknown, and
             # inventing one would make this runner a source of numbers nobody measured.
             if run.returncode != 0:
-                problems.append(f"{path.name} failed and printed no count")
+                # say why, not only that: a file that dies before its summary is the one case where
+                # "failed and printed no count" is all the runner knows, and it is the line that got
+                # a CI run of 2026-12-29 stuck on the name with no reason under it.
+                tail = [l for l in output.strip().splitlines() if l.strip()][-6:]
+                problems.append(f"{path.name} failed and printed no count\n      "
+                                + "\n      ".join(tail))
                 failed += 1
             else:
                 notes.append(f"{path.name} ran and printed no count")
