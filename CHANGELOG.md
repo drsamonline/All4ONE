@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased — since 4.1.0
+## 4.3.0 — everything since 4.1.0
 
-> **A gap in this file, recorded rather than invented.** `VERSION` is 4.3.0, and there is no
-> heading for 4.2.0 or 4.3.0: everything that changed after 4.1.0 is under this one heading.
-> Splitting it now would mean guessing which commit belonged to which version, so it has been
-> left whole. `gate-kit meta` reports this file as behind `VERSION`, which is true.
+> **4.2.0 has no entry of its own, and this is where that is said rather than hidden.** `VERSION`
+> reached 4.2.0 and then 4.3.0 without a changelog heading being written for either, so the work
+> between 4.1.0 and 4.3.0 is listed here as one block. Splitting it now would mean guessing which
+> commit belonged to which version. What is below is everything that changed after 4.1.0; the
+> release tag `v4.1.0` is the last one published.
 
 ### Added
 
