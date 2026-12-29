@@ -47,6 +47,10 @@ SKIP_TOOLS = {
     "ping-host", "traceroute", "port-check", "port-scan", "http-get",
     "http-headers", "http-download", "url-status-check", "tls-certificate",
     "netstat-connections", "local-interfaces", "wake-on-lan", "media-info",
+    # walks every file in the home directory's caches and downloads to size them. On a machine with
+    # real caches that is 40 s here and a timeout on a CI runner; it needs a machine's own caches to
+    # mean anything, so it is not a tool the sweep can run in a sandbox.
+    "cleanup-report",
 }
 
 
